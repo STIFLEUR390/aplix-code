@@ -1,0 +1,25 @@
+{
+  "protocol": "openai",
+  "steps": [
+    [
+      {
+        "type": "text",
+        "text": "bon"
+      },
+      {
+        "type": "text",
+        "text": "jour"
+      },
+      {
+        "type": "usage",
+        "input": 1116,
+        "output": 3,
+        "cached": 0
+      },
+      {
+        "type": "done",
+        "stop": "end_turn"
+      }
+    ]
+  ]
+}

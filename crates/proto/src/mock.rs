@@ -18,6 +18,8 @@ pub struct MockStep {
     #[serde(default)]
     pub reasoning: Option<String>,
     #[serde(default)]
+    pub signature: Option<String>,
+    #[serde(default)]
     pub tool_calls: Vec<MockToolCall>,
     #[serde(default)]
     pub usage: Option<Usage>,
@@ -97,7 +99,11 @@ impl Provider for MockProvider {
         };
 
         if let Some(reasoning) = step.reasoning {
-            send(ProviderEvent::Reasoning(reasoning)).await?;
+            send(ProviderEvent::Reasoning {
+                text: reasoning,
+                signature: step.signature.clone(),
+            })
+            .await?;
         }
         if !step.text.is_empty() {
             // Emit word by word so streaming renderers are actually exercised.
@@ -105,11 +111,14 @@ impl Provider for MockProvider {
             for word in step.text.split_inclusive(' ') {
                 chunk.push_str(word);
                 if chunk.len() >= 24 {
-                    send(ProviderEvent::Text(std::mem::take(&mut chunk))).await?;
+                    send(ProviderEvent::Text {
+                        text: std::mem::take(&mut chunk),
+                    })
+                    .await?;
                 }
             }
             if !chunk.is_empty() {
-                send(ProviderEvent::Text(chunk)).await?;
+                send(ProviderEvent::Text { text: chunk }).await?;
             }
         }
         for (i, call) in step.tool_calls.iter().enumerate() {
@@ -175,7 +184,7 @@ mod tests {
         )
         .expect("script");
         let first = drain(&provider).await;
-        assert!(matches!(&first[0], ProviderEvent::Text(t) if !t.is_empty()));
+        assert!(matches!(&first[0], ProviderEvent::Text { text } if !text.is_empty()));
         assert!(matches!(&first[1], ProviderEvent::ToolCall { name, .. } if name == "read"));
         assert!(matches!(
             first.last(),

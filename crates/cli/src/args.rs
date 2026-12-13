@@ -36,9 +36,17 @@ pub struct Args {
     #[arg(long)]
     pub model: Option<String>,
 
-    /// openai | mock
+    /// openai | openai-resp | anthropic | gemini | ollama | mock | fixture
     #[arg(long, default_value = "openai")]
     pub provider: String,
+
+    /// native | minimal | xml | fenced
+    #[arg(long, default_value = "native")]
+    pub harness: String,
+
+    /// Seuil de compaction : 85%, 100k, 40000.
+    #[arg(long = "compact-at", default_value = "85%")]
+    pub compact_at: String,
 
     /// Base URL OpenAI-compatible (défaut : $APLIX_BASE_URL).
     #[arg(long)]

@@ -176,3 +176,36 @@ fn continue_reuses_the_last_session() {
         2
     );
 }
+
+#[test]
+fn fixture_provider_replays_offline() {
+    let temp = TempDir::new().expect("tempdir");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../proto/tests/fixtures/openai/recorded-live.json");
+    let output = Command::new(env!("CARGO_BIN_EXE_aplix"))
+        .args([
+            "-p",
+            "bonjour",
+            "--provider",
+            "fixture",
+            "--mode",
+            "plan",
+            "--json",
+        ])
+        .current_dir(temp.path())
+        .env("APLIX_FIXTURE", &fixture)
+        .env("APLIX_DATA_DIR", temp.path().join("data"))
+        .env("APLIX_CACHE_DIR", temp.path().join("cache"))
+        .env("APLIX_CONFIG_DIR", temp.path().join("config"))
+        .output()
+        .expect("run aplix");
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let last: Value = serde_json::from_str(stdout.lines().last().expect("a line")).expect("json");
+    assert_eq!(last["type"], "result");
+    assert!(!last["text"].as_str().unwrap_or_default().is_empty());
+}

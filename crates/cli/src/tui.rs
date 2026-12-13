@@ -136,6 +136,9 @@ async fn turn(
                         pending_approval = true;
                     }
                     Event::Error { message, .. } => write!(stdout, "\r\nerreur: {message}\r\n")?,
+                    Event::Compacted { removed_turns } => {
+                        write!(stdout, "\r\n[historique compacté : {removed_turns} tours]\r\n")?
+                    }
                     Event::TurnEnd { usage, steps, .. } => {
                         if usage.input > 0 {
                             write!(stdout, "\r\n[{} étapes · {} in / {} out]", steps, usage.input, usage.output)?;

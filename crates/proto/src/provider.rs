@@ -7,10 +7,17 @@ use tokio_util::sync::CancellationToken;
 use crate::ir::{Request, StopReason, Usage};
 
 /// One thing a provider produces while a turn is being generated.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum ProviderEvent {
-    Text(String),
-    Reasoning(String),
+    Text {
+        text: String,
+    },
+    Reasoning {
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        signature: Option<String>,
+    },
     ToolCall {
         id: String,
         name: String,

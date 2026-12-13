@@ -5,6 +5,7 @@ pub mod edit;
 pub mod jail;
 pub mod list;
 pub mod read;
+pub mod recall;
 pub mod reduce;
 pub mod search;
 pub mod write;
@@ -89,6 +90,8 @@ pub trait Tool: Send + Sync {
 
 pub struct Registry {
     tools: BTreeMap<&'static str, Box<dyn Tool>>,
+    /// Off only for the phase-2 token measurement baseline.
+    reduce_outputs: bool,
 }
 
 impl Default for Registry {
@@ -106,6 +109,7 @@ impl Registry {
             Box::new(bash::BashTool),
             Box::new(search::SearchTool),
             Box::new(list::ListTool),
+            Box::new(recall::RecallTool),
         ];
         let mut registry = BTreeMap::new();
         for tool in tools {
@@ -114,7 +118,17 @@ impl Registry {
             let leaked: &'static str = Box::leak(name.into_boxed_str());
             registry.insert(leaked, tool);
         }
-        Self { tools: registry }
+        Self {
+            tools: registry,
+            reduce_outputs: true,
+        }
+    }
+
+    /// Baseline for measuring the reducers: same tools, raw outputs.
+    pub fn without_reducers() -> Self {
+        let mut registry = Self::new();
+        registry.reduce_outputs = false;
+        registry
     }
 
     pub fn specs(&self) -> Vec<ToolSpec> {
@@ -141,8 +155,17 @@ impl Registry {
             .tools
             .get(name)
             .ok_or_else(|| ToolError::Invalid(format!("unknown tool `{name}`")))?;
+        let command = args
+            .get("command")
+            .and_then(Value::as_str)
+            .map(str::to_string);
         let mut output = tool.run(ctx, args).await?;
-        let reduced = reduce::reduce(std::mem::take(&mut output.text), &ctx.out_dir);
+        // `recall` pages the full output: reducing it again would defeat it.
+        if name == "recall" || !self.reduce_outputs {
+            return Ok(output);
+        }
+        let reducer = reduce::Reducer::select(name, command.as_deref(), output.exit_code);
+        let reduced = reduce::reduce(std::mem::take(&mut output.text), reducer, &ctx.out_dir);
         output.text = reduced.text;
         output.full = reduced.full;
         output.truncated = reduced.truncated;

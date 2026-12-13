@@ -1,0 +1,42 @@
+{
+  "protocol": "openai",
+  "steps": [
+    [
+      {
+        "type": "reasoning",
+        "text": "je réfléchis",
+        "signature": "sig-42"
+      },
+      {
+        "type": "text",
+        "text": "Je lis les deux fichiers."
+      },
+      {
+        "type": "tool_call",
+        "id": "call_a",
+        "name": "read",
+        "args": {
+          "path": "a.txt"
+        }
+      },
+      {
+        "type": "tool_call",
+        "id": "call_b",
+        "name": "read",
+        "args": {
+          "path": "b.txt"
+        }
+      },
+      {
+        "type": "usage",
+        "input": 1200,
+        "output": 40,
+        "cached": 900
+      },
+      {
+        "type": "done",
+        "stop": "tool_use"
+      }
+    ]
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "protocol": "gemini",
+  "steps": [
+    [
+      {
+        "type": "text",
+        "text": "réponse tronquée"
+      },
+      {
+        "type": "usage",
+        "input": 10,
+        "output": 3,
+        "cached": 0
+      }
+    ]
+  ]
+}
