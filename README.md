@@ -17,18 +17,33 @@ MIT licensed, multi-provider, and built so the agent loop stays yours.
 
 ## Status
 
-Scaffold. The engine, the daemon and the clients land in the phases described in
-[`docs/09-roadmap.md`](docs/09-roadmap.md).
+Phase 1: the Rust engine, the tool set, permissions, JSONL sessions, an
+OpenAI-compatible provider, a headless `-p` mode and a linear TUI. The daemon and the
+desktop app land in phases 3 and 4 (see [`docs/09-roadmap.md`](docs/09-roadmap.md)).
 
 ## Quick start
 
-Requirements: Rust 1.89+, Bun 1.2+, and the Tauri 2 Linux dependencies
-(`webkit2gtk-4.1`, `libsoup-3.0`, `librsvg2`, `patchelf` on Fedora/Arch/Debian).
+Requirements: Rust 1.89+, Bun 1.2+, ripgrep (`rg`), and the Tauri 2 Linux dependencies
+(`webkit2gtk-4.1`, `libsoup-3.0`, `librsvg2`, `patchelf` on Fedora/Arch/Debian) for the
+desktop app only.
 
 ```sh
-bun install
-bun run tauri dev
+cargo nextest run --workspace          # tests, sans réseau
+cargo run -p aplix-code-cli -- -p "ajoute un README" --mode ask
 ```
+
+The real provider is OpenAI-compatible (OpenAI, OpenRouter, Groq, Ollama, LM Studio):
+
+```sh
+export APLIX_API_KEY=…
+export APLIX_BASE_URL=https://api.openai.com/v1   # optional
+export APLIX_MODEL=gpt-4o-mini                    # optional
+cargo run -p aplix-code-cli -- -p "corrige le test qui échoue" --mode auto-edit
+```
+
+Modes: `ask` (default), `auto-edit`, `plan`, `yolo`. `--json` emits one JSON event per
+line; `--continue`, `--resume <id>` and `--fork <id>` manage sessions. With no prompt the
+linear TUI starts (`Esc` cancels a turn).
 
 ## Documentation
 

@@ -1,9 +1,9 @@
 # AGENTS.md — Aplix Code
 
 Agent de code natif (MIT) : un moteur Rust, un daemon, deux clients (TUI + app Tauri/Vue).
-État : **scaffold (phase 0)**. Seuls `src/` (Vue) et `src-tauri/` existent ; les crates
-`proto/tools/engine/store/daemon/cli` décrits dans `docs/04-architecture.md` sont la cible de
-la phase 1, pas du code actuel. Ne pas les créer à l'avance.
+État : **phase 1 livrée** — workspace `crates/{proto,store,tools,engine,cli}`, boucle agent,
+outils, permissions, sessions JSONL, provider OpenAI-compatible, `-p` et TUI linéaire.
+Le daemon reste en phase 3 ; `src-tauri/` reste le scaffold desktop de la phase 0/4.
 
 Lire d'abord `.ai-memory/index.md` (règles + pièges vécus), puis `docs/06-regles.md`
 (ingénierie), `docs/03-spec.md` (comportement), `docs/09-roadmap.md` (phase courante).
@@ -29,9 +29,14 @@ Après chaque tâche terminée :
   `bun run tauri …` (ou `cargo tauri …`).
 - `bun run build` — `vue-tsc --noEmit && vite build`. C'est le seul type-check front.
   Aucun lint/test JS configuré : ne pas invoquer `bun run lint` / `bun run test`.
-- Rust : **pas de workspace à la racine**, `cargo check` à la racine échoue. Cibler le
-  crate : `cargo check --manifest-path src-tauri/Cargo.toml` (idem `clippy` / `fmt`).
-  Pas de CI ni de `Cargo.lock` commité aujourd'hui.
+- Rust : workspace à la racine (`members = crates/*`), `src-tauri` **exclu**. Tout se lance à
+  la racine : `cargo nextest run --workspace`, `cargo clippy --workspace --all-targets -- -D
+  warnings`, `cargo fmt --all`. Pour le crate Tauri :
+  `cargo check --manifest-path src-tauri/Cargo.toml`.
+- `cargo run -p aplix-code-cli -- -p "…" --provider mock` avec `APLIX_MOCK_SCRIPT=/chemin.json`
+  teste la boucle hors ligne. Vrai provider : `APLIX_API_KEY`, `APLIX_BASE_URL`,
+  `APLIX_MODEL`. Le binaire s'appelle `aplix`.
+- Tests isolés du vrai `$HOME` : `APLIX_DATA_DIR`, `APLIX_CACHE_DIR`, `APLIX_CONFIG_DIR`.
 
 Linux/Tauri : `webkit2gtk-4.1`, `libsoup-3.0`, `librsvg2`, `patchelf` sont requis ; un
 échec de build `tauri dev` vient d'abord de là.
@@ -39,10 +44,14 @@ Linux/Tauri : `webkit2gtk-4.1`, `libsoup-3.0`, `librsvg2`, `patchelf` sont requi
 ## Structure actuelle
 
 - Front : `src/main.ts` → `src/App.vue` (démo scaffold `greet`, à remplacer librement).
-- Rust : `src-tauri/src/main.rs` appelle `aplix_code_lib::run()` (`src-tauri/src/lib.rs`).
-  Le nom de lib `aplix_code_lib` est volontaire (collision bin/lib sur Windows).
-- `src-tauri/tauri.conf.json` : `beforeDevCommand: bun run dev`, `beforeBuildCommand:
-  bun run build`, `devUrl` 1420, `frontendDist ../dist`. Vite ignore `src-tauri`.
+- Rust : workspace racine.
+  - `crates/proto` : IR (`Block`/`Turn`/`Request`), traits provider, `mock`, `openai`
+    (Chat Completions, SSE).
+  - `crates/store` : sessions JSONL append-only + chemins XDG + rejeu de l'historique.
+  - `crates/tools` : jail de chemins, 6 outils, troncature réversible des sorties.
+  - `crates/engine` : boucle agent, permissions, plafond d'étapes, annulation.
+  - `crates/cli` : binaire `aplix` (`-p`, `--json`, `--continue/--resume/--fork`, TUI).
+- `src-tauri/` : scaffold Tauri de la phase 0, hors workspace, non branché sur l'engine.
 - Frontend = coquille : aucune règle métier (outil, contexte, permission) ne va dans Vue.
 
 ## Règles non négociables (docs/05, 06, 08)

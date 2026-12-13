@@ -21,6 +21,10 @@ initial, le dépôt distant est lié.
 
 ## Phase 1 — Moteur + CLI (2–3 semaines)
 
+**État : implémenté.** Le code et les tests hors réseau sont livrés. Reste la vérification
+manuelle de bout en bout avec un vrai provider (`APLIX_API_KEY`) : deux fichiers produits,
+refus en `plan`, coût d'un tour réel.
+
 **Livrables**
 
 - Workspace Cargo : `proto`, `tools`, `engine`, `store`, `cli`.

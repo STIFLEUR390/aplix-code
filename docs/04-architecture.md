@@ -36,16 +36,21 @@ aplix-code/
 Dépendances autorisées entre crates (sens unique, pas de cycle) :
 
 ```
-cli → daemon → engine → {tools, proto, store}
-proto → genai
-tools → proto (types d'outils) , store (cache de sorties)
+cli → engine → {tools, proto, store}
+tools → proto
+store → proto
+proto → (aucun crate du projet)
 ```
+
+En phase 3, le `daemon` s'insère entre `cli` et `engine` (`cli → daemon → engine`) ; en
+phase 1 le CLI appelle l'engine en cours de processus.
 
 Règles :
 
 - `engine` n'importe **ni** `tauri` **ni** `ratatui` **ni** `clap`.
 - `desktop` n'importe que `daemon` (via IPC) et les types partagés sérialisables.
-- `proto` est le seul crate qui dépend de `genai`. Remplacer `genai` = réécrire `proto`.
+- `proto` est le seul crate qui dépend de `genai` (à partir de la phase 2). En phase 1 le
+  provider OpenAI-compatible est écrit en HTTP direct dans `proto/openai.rs`.
 
 ## 3. Flux d'un tour
 
@@ -79,8 +84,8 @@ processus sans threads bloqués.
 - Le travail dans un worktree se termine par une branche nommée `aplix/<session-id>`,
   à merger ou jeter.
 
-Rien de tout cela n'est visible en phase 1 : le daemon accepte une session unique, la
-structure est déjà la bonne.
+Rien de tout cela n'est visible en phase 1 : le CLI crée la session et appelle directement
+l'engine (in-process), le daemon arrive en phase 3 avec la même structure de session.
 
 ## 5. Où vivent les fichiers
 

@@ -6,8 +6,9 @@ seulement les documents nécessaires à la tâche.
 ## Résumé
 
 Agent de code natif, MIT, multi-provider. Un moteur Rust, un daemon, deux clients
-(TUI + app Tauri/Vue). État actuel : **phase 0** — scaffold Tauri, docs, pas encore de
-moteur.
+(TUI + app Tauri/Vue). État actuel : **phase 1** — workspace `crates/{proto,store,tools,engine,cli}`,
+boucle agent, 6 outils, permissions, sessions JSONL, provider OpenAI-compatible, `-p` et TUI
+linéaire. Pas encore de daemon (phase 3), `src-tauri/` non branché.
 
 ## Où est quoi
 
@@ -23,6 +24,13 @@ moteur.
 | `docs/07-ui-ux.md` | écrans, diff, approbations, raccourcis |
 | `docs/08-securite.md` | modèle de confiance, jail, trust |
 | `docs/09-roadmap.md` | phases et critères d'acceptation |
+| `crates/proto` | IR, `Provider`, `mock`, `openai` (SSE) |
+| `crates/store` | sessions JSONL, chemins XDG, rejeu |
+| `crates/tools` | jail de chemins, 6 outils, troncature |
+| `crates/engine` | boucle, permissions, plafond, annulation |
+| `crates/cli` | binaire `aplix` : `-p`, `--json`, sessions, TUI |
+| `.ai-memory/errors.md` | erreurs vécues et leur correctif |
+| `.ai-memory/gotchas.md` | limites assumées de la phase 1 |
 
 ## Règles à ne pas casser
 
@@ -44,8 +52,9 @@ moteur.
 
 ## Erreurs fréquentes
 
-À compléter au fur et à mesure. Voir aussi [`commands.md`](commands.md) pour les commandes
-qui marchent réellement sur cette machine.
+Voir [`errors.md`](errors.md) pour les erreurs déjà rencontrées et leur correctif, et
+[`gotchas.md`](gotchas.md) pour les limites assumées. [`commands.md`](commands.md) liste
+les commandes qui marchent réellement sur cette machine.
 
 - `bun install` est lent au premier run (résolution + téléchargement). Ne pas relancer en
   parallèle, ça corrompt le lockfile.

@@ -9,6 +9,8 @@ Vérifiées sur la machine de développement (Fedora, Linux x86_64, décembre 20
 | `bun` | 1.4.5 |
 | `node` | 26.x |
 | `rustc` / `cargo` | 1.100.0 |
+| `cargo-nextest` | 0.9.152 (`~/.cargo/bin`) |
+| `ripgrep` (`rg`) | 16.0.0 (requis par l'outil `search`) |
 | `tauri-cli` (`cargo-tauri`) | 2.13.1 |
 | `webkit2gtk-4.1` | 2.54.3 |
 | `libsoup-3.0` | 3.8.1 |
@@ -27,11 +29,22 @@ bun run tauri build    # bundle (linux: .deb / appimage selon config)
 ## Rust
 
 ```sh
-cargo check --workspace
-cargo clippy --workspace -- -D warnings
+cargo nextest run --workspace                 # tests hors réseau (41 tests)
+cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
-cargo nextest run --workspace   # si installé, sinon cargo test
+cargo check --manifest-path src-tauri/Cargo.toml   # crate Tauri, hors workspace
+
+# boucle agent hors ligne (provider scripté)
+APLIX_MOCK_SCRIPT=/tmp/script.json \
+  cargo run -p aplix-code-cli -- -p "test" --provider mock --mode yolo
+
+# vrai provider OpenAI-compatible
+APLIX_API_KEY=… APLIX_MODEL=gpt-4o-mini \
+  cargo run -p aplix-code-cli -- -p "…" --mode auto-edit
 ```
+
+Variables d'isolation (tests, CI) : `APLIX_DATA_DIR`, `APLIX_CACHE_DIR`,
+`APLIX_CONFIG_DIR`. Sessions : `$APLIX_DATA_DIR/sessions/<hash-projet>/<id>.jsonl`.
 
 ## Git / GitHub
 

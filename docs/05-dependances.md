@@ -25,6 +25,11 @@ listée ici. `cargo-deny` (à ajouter au scaffold CI) fait respecter la politiqu
 | `sha2` | `0.10` | MIT / Apache-2.0 | hash des sorties réduites, hash chaîné | — |
 | `dirs` | `6` | MIT / Apache-2.0 | chemins de config/cache par OS | — |
 | `thiserror` | `2` | MIT / Apache-2.0 | erreurs typées aux frontières | — |
+| `anyhow` | `1` | MIT / Apache-2.0 | erreurs dans `cli` uniquement (docs/06) | jamais dans les libs |
+| `reqwest` | `0.12` | MIT / Apache-2.0 | transport HTTP du provider OpenAI-compatible (phase 1 : direct, pas `genai`) | `default-features = false`, `rustls-tls`, `bytes_stream` non utilisé (`Response::chunk`) |
+| `async-trait` | `0.1` | MIT / Apache-2.0 | traits `Provider` et `Tool` object-safe | — |
+| `tokio-util` | `0.7` | MIT | `CancellationToken` (annulation de tour, `Esc`) | — |
+| `tempfile` | `3` | MIT / Apache-2.0 | **dev** : dossiers temporaires des tests | jamais en dépendance de prod |
 | `tracing` + `tracing-subscriber` | `0.1` / `0.3` | MIT | logs structurés locaux | — |
 | `zeroize` | `1` | MIT / Apache-2.0 | effacement des secrets en mémoire | — |
 | `secret-service` / `keyring` | selon OS | MIT / Apache-2.0 | trousseau système | Linux headless : fallback fichier 0600 |
