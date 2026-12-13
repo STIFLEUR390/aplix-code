@@ -30,3 +30,20 @@
   `TempDir`, sinon les tests écrivent dans le vrai `$HOME`.
 - `APLIX_MOCK_SCRIPT` = script JSON du provider `mock` (étapes texte + `tool_calls`).
 - Aucun test ne dépend du réseau, du temps réel ou d'un vrai modèle.
+
+## Phase 2 — limites et invariants
+
+- **Réducteurs** : seuil 16 000 caractères (~4 000 tokens). En dessous, sortie intacte.
+  Un filtre qui ne garde rien retombe sur la troncature générique : une erreur ne disparaît
+  jamais. `recall` ne lit que `$APLIX_CACHE_DIR/out/`.
+- **Harnesses non natifs** (`xml`, `fenced`) : `Request.tools` est vide, la liste des outils
+  est dans le prompt système, les résultats reviennent en message user `<tool_result>`.
+- **Compaction** : déterministe, sans appel modèle. Garde les 2 premiers tours, remplace le
+  milieu, conserve les 6 derniers. Seuil par défaut 85 % de 128 k tokens.
+- **Cache** : `prompt_cache_key` uniquement pour OpenAI/Responses, `cache_control` explicite
+  uniquement pour Anthropic (OpenAI rejette parfois un breakpoint inutile).
+- **Mesure** : `APLIX_NO_REDUCE=1` et `APLIX_NO_CACHE=1` sont réservés au benchmark ;
+  `APLIX_ESTIMATE_TOKENS=1` remplace l'usage par la taille réelle de la requête.
+- **Fixtures** : format `{"protocol":"…","steps":[[events…]]}` ; une fixture est neutre au
+  protocole (événements IR), pas une capture wire. Le fichier
+  `crates/proto/tests/fixtures/openai/recorded-live.json` est une capture réelle.

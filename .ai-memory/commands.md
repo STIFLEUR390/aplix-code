@@ -44,7 +44,19 @@ APLIX_API_KEY=… APLIX_BASE_URL=https://ia-freellmapi.applix.fr/v1 APLIX_MODEL=
 ```
 
 Vérifié le 2026-12-13 avec FreeLLMAPI (`auto`) : création de fichiers, refus en `plan`,
-`--continue` avec rejeu des appels d'outils.
+`--continue` avec rejeu des appels d'outils. Un endpoint local OpenAI-compatible marche
+aussi (`APLIX_BASE_URL=http://localhost:10100/v1`, clé `dummy`) tant que l'URL finit par `/`
+— `genai` l'exige.
+
+## Phase 2 — mesure et fixtures
+
+```sh
+python3 scripts/measure_phase2.py          # déterministe, hors réseau
+python3 scripts/measure_phase2.py --live   # + vrai provider (coûte des tokens)
+
+APLIX_RECORD_FIXTURE=/tmp/rec.json aplix -p "…" --provider openai   # enregistre
+APLIX_FIXTURE=/tmp/rec.json aplix -p "…" --provider fixture         # rejoue
+```
 
 Variables d'isolation (tests, CI) : `APLIX_DATA_DIR`, `APLIX_CACHE_DIR`,
 `APLIX_CONFIG_DIR`. Sessions : `$APLIX_DATA_DIR/sessions/<hash-projet>/<id>.jsonl`.

@@ -11,7 +11,7 @@ listée ici. `cargo-deny` (à ajouter au scaffold CI) fait respecter la politiqu
 
 | Crate | Version cible | Licence | Rôle | Risque |
 |---|---|---|---|---|
-| `genai` | `0.7` (pin) | Apache-2.0 | transport multi-protocole (Chat, Responses, Messages, Gemini, OpenAI-compat) | API mouvante en 0.8 alpha → **pin exact**, isolé dans `crates/proto` |
+| `genai` | `=0.7.0` (pin) | MIT / Apache-2.0 | transport multi-protocole (Chat Completions, Responses, Messages, Gemini, Ollama) ; `proto` est le seul crate qui le connaît | API mouvante en 0.8 alpha → **pin exact** ; `Endpoint` sans `/` final perd le dernier segment d'URL (voir `.ai-memory/errors.md`) |
 | `tauri` | `2` | MIT / Apache-2.0 | coquille desktop + IPC + sidecar | webview système (WebKitGTK sur Linux) |
 | `tokio` | `1` | MIT | runtime async | — |
 | `serde` / `serde_json` | `1` | MIT / Apache-2.0 | sérialisation, IR, fixtures | — |
@@ -26,7 +26,7 @@ listée ici. `cargo-deny` (à ajouter au scaffold CI) fait respecter la politiqu
 | `dirs` | `6` | MIT / Apache-2.0 | chemins de config/cache par OS | — |
 | `thiserror` | `2` | MIT / Apache-2.0 | erreurs typées aux frontières | — |
 | `anyhow` | `1` | MIT / Apache-2.0 | erreurs dans `cli` uniquement (docs/06) | jamais dans les libs |
-| `reqwest` | `0.12` | MIT / Apache-2.0 | transport HTTP du provider OpenAI-compatible (phase 1 : direct, pas `genai`) | `default-features = false`, `rustls-tls`, `bytes_stream` non utilisé (`Response::chunk`) |
+| `futures-util` | `0.3` | MIT / Apache-2.0 | itération sur le stream `genai` (`StreamExt::next`) | — |
 | `async-trait` | `0.1` | MIT / Apache-2.0 | traits `Provider` et `Tool` object-safe | — |
 | `tokio-util` | `0.7` | MIT | `CancellationToken` (annulation de tour, `Esc`) | — |
 | `tempfile` | `3` | MIT / Apache-2.0 | **dev** : dossiers temporaires des tests | jamais en dépendance de prod |

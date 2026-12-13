@@ -45,6 +45,14 @@ Modes: `ask` (default), `auto-edit`, `plan`, `yolo`. `--json` emits one JSON eve
 line; `--continue`, `--resume <id>` and `--fork <id>` manage sessions. With no prompt the
 linear TUI starts (`Esc` cancels a turn).
 
+Providers: `openai` (Chat Completions, any OpenAI-compatible endpoint), `openai-resp`,
+`anthropic`, `gemini`, `ollama`, plus `mock` and `fixture` for offline runs. Harnesses:
+`--harness native|minimal|xml|fenced` (text-based tool calls for models without function
+calling). `--compact-at 85%|100k` controls history compaction. Tool outputs above 4 000
+tokens are reduced per tool (build, test, errors, grep, diff, tree) and the full text stays
+readable through the `recall` tool. `APLIX_RECORD_FIXTURE=…` records a stream once;
+`APLIX_FIXTURE=…` replays it with no network.
+
 ## Documentation
 
 Everything lives in [`docs/`](docs/README.md): cahier des charges, PRD, technical spec,

@@ -51,6 +51,12 @@ exactement ces deux fichiers, `supprime le dossier build` est refusé en `plan`,
 
 ## Phase 2 — Multi-provider et tokens (2 semaines)
 
+**État : implémenté et mesuré.** `proto` passe par `genai 0.7` (4 protocoles + Ollama),
+harnesses `native|minimal|xml|fenced`, appels d'outils parallèles, cache de préfixe,
+six réducteurs + `recall`, compaction en queue, fixtures record/replay. Mesure du
+2026-12-14 dans [`10-mesure-phase2.md`](10-mesure-phase2.md) : **66,3 %** de tokens
+d'entrée en moins sur les 10 actions scriptées, **34,7 %** sur 10 tâches réelles.
+
 **Livrables**
 
 - `crates/proto` bascule sur `genai` 0.7 : Chat Completions, Responses, Messages, Gemini,

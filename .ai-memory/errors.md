@@ -32,3 +32,18 @@ refuser tout `Component::ParentDir` **avant** de joindre, et revérifier après 
 Installé le 2026-12-13 via `curl -LsSf https://get.nexte.st/install.sh | sh` →
 `~/.cargo/bin/cargo-nextest` (0.9.152), déjà dans le `PATH`. Sinon `cargo test --workspace`
 fait le même travail.
+
+## genai perd `/v1` dans l'URL du provider
+
+`genai` traite l'`Endpoint` comme une base d'URL relative : si elle ne finit pas par `/`,
+le dernier segment est remplacé (`https://host/v1` + `chat/completions` →
+`https://host/chat/completions`). Le gateway répond alors une page HTML en 200, `genai` la
+lit comme un stream vide et le tour se termine sans texte ni usage. Correctif : toujours
+passer une base terminée par `/` (voir `GenaiProvider::new`). Symptôme : `turn_end` avec
+`usage: 0` et aucune sortie, sans erreur.
+
+## Un harness non natif ne doit pas garder le stop reason du provider
+
+Avec `xml`/`fenced`, le modèle répond du texte ; le provider renvoie `end_turn`. Si on
+exécute les appels extraits sans forcer `StopReason::ToolUse`, la boucle s'arrête avant les
+outils. Corrigé dans `Engine::run_turn` (test `fenced_harness_…`).

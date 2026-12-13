@@ -39,7 +39,7 @@ Dépendances autorisées entre crates (sens unique, pas de cycle) :
 cli → engine → {tools, proto, store}
 tools → proto
 store → proto
-proto → (aucun crate du projet)
+proto → genai (pin 0.7)
 ```
 
 En phase 3, le `daemon` s'insère entre `cli` et `engine` (`cli → daemon → engine`) ; en
@@ -49,8 +49,9 @@ Règles :
 
 - `engine` n'importe **ni** `tauri` **ni** `ratatui` **ni** `clap`.
 - `desktop` n'importe que `daemon` (via IPC) et les types partagés sérialisables.
-- `proto` est le seul crate qui dépend de `genai` (à partir de la phase 2). En phase 1 le
-  provider OpenAI-compatible est écrit en HTTP direct dans `proto/openai.rs`.
+- `proto` est le seul crate qui dépend de `genai` (phase 2). Les quatre protocoles
+  (Chat Completions, Responses, Messages, Gemini) et Ollama passent par lui ; `mock`,
+  `fixture` et le wrapper de mesure restent dans `proto`.
 
 ## 3. Flux d'un tour
 

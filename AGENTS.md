@@ -34,8 +34,13 @@ Après chaque tâche terminée :
   warnings`, `cargo fmt --all`. Pour le crate Tauri :
   `cargo check --manifest-path src-tauri/Cargo.toml`.
 - `cargo run -p aplix-code-cli -- -p "…" --provider mock` avec `APLIX_MOCK_SCRIPT=/chemin.json`
-  teste la boucle hors ligne. Vrai provider : `APLIX_API_KEY`, `APLIX_BASE_URL`,
-  `APLIX_MODEL`. Le binaire s'appelle `aplix`.
+  teste la boucle hors ligne ; `--provider fixture` + `APLIX_FIXTURE=/chemin.json` rejoue un
+  stream enregistré. Vrai provider : `APLIX_API_KEY`, `APLIX_BASE_URL`, `APLIX_MODEL`
+  (`--provider openai|openai-resp|anthropic|gemini|ollama`).
+- Flags phase 2 : `--harness native|minimal|xml|fenced`, `--compact-at 85%|100k`.
+  Enregistrement d'une fixture : `APLIX_RECORD_FIXTURE=/chemin.json`.
+- Mesure des tokens : `scripts/measure_phase2.py` (déterministe) et `--live`.
+  `APLIX_NO_REDUCE=1` / `APLIX_NO_CACHE=1` reproduisent la configuration de la phase 1.
 - Tests isolés du vrai `$HOME` : `APLIX_DATA_DIR`, `APLIX_CACHE_DIR`, `APLIX_CONFIG_DIR`.
 
 Linux/Tauri : `webkit2gtk-4.1`, `libsoup-3.0`, `librsvg2`, `patchelf` sont requis ; un
