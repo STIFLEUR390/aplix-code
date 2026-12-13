@@ -1,0 +1,178 @@
+use std::path::Path;
+use std::process::Command;
+
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+fn script(dir: &Path, steps: Value) -> String {
+    let path = dir.join("mock.json");
+    std::fs::write(&path, json!({"steps": steps}).to_string()).expect("mock script");
+    path.display().to_string()
+}
+
+fn run(dir: &Path, script: &str, args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_aplix"))
+        .args(args)
+        .current_dir(dir)
+        .env("APLIX_MOCK_SCRIPT", script)
+        .env("APLIX_DATA_DIR", dir.join("data"))
+        .env("APLIX_CACHE_DIR", dir.join("cache"))
+        .env("APLIX_CONFIG_DIR", dir.join("config"))
+        .output()
+        .expect("run aplix")
+}
+
+fn write_call(path: &str, content: &str) -> Value {
+    json!({"text": "", "tool_calls": [{"name": "write", "args": {"path": path, "content": content}}]})
+}
+
+fn files(dir: &Path) -> Vec<String> {
+    let mut names = std::fs::read_dir(dir)
+        .expect("dir")
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name().to_string_lossy().to_string())
+        .filter(|name| !["data", "cache", "config", "mock.json"].contains(&name.as_str()))
+        .collect::<Vec<_>>();
+    names.sort();
+    names
+}
+
+#[test]
+fn headless_writes_exactly_the_two_requested_files() {
+    let temp = TempDir::new().expect("tempdir");
+    let script = script(
+        temp.path(),
+        json!([
+            write_call("README.md", "# projet"),
+            write_call(".gitignore", "target/"),
+            {"text": "terminé"}
+        ]),
+    );
+    let output = run(
+        temp.path(),
+        &script,
+        &[
+            "-p",
+            "ajoute un README et un .gitignore",
+            "--provider",
+            "mock",
+            "--mode",
+            "yolo",
+            "--json",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(files(temp.path()), vec![".gitignore", "README.md"]);
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let last: Value = serde_json::from_str(stdout.lines().last().expect("a line")).expect("json");
+    assert_eq!(last["type"], "result");
+    assert_eq!(last["steps"], 3);
+}
+
+#[test]
+fn plan_mode_refuses_a_write_and_exits_cleanly() {
+    let temp = TempDir::new().expect("tempdir");
+    let script = script(
+        temp.path(),
+        json!([write_call("build/out.txt", "x"), {"text": "refusé"}]),
+    );
+    let output = run(
+        temp.path(),
+        &script,
+        &[
+            "-p",
+            "supprime le dossier build",
+            "--provider",
+            "mock",
+            "--mode",
+            "plan",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!temp.path().join("build/out.txt").exists());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("denied"));
+}
+
+#[test]
+fn non_interactive_approval_is_denied_not_allowed() {
+    let temp = TempDir::new().expect("tempdir");
+    let script = script(
+        temp.path(),
+        json!([write_call("notes.txt", "x"), {"text": "denied"}]),
+    );
+    let output = run(
+        temp.path(),
+        &script,
+        &[
+            "-p",
+            "écris notes.txt",
+            "--provider",
+            "mock",
+            "--mode",
+            "ask",
+        ],
+    );
+    assert!(output.status.success());
+    assert!(!temp.path().join("notes.txt").exists());
+}
+
+#[test]
+fn continue_reuses_the_last_session() {
+    let temp = TempDir::new().expect("tempdir");
+    let first = script(temp.path(), json!([{"text": "un"}]));
+    let second = script(temp.path(), json!([{"text": "deux"}]));
+    let args = ["-p", "salut", "--provider", "mock", "--mode", "yolo"];
+    assert!(run(temp.path(), &first, &args).status.success());
+    let output = run(
+        temp.path(),
+        &second,
+        &[
+            "-p",
+            "encore",
+            "--provider",
+            "mock",
+            "--mode",
+            "yolo",
+            "--continue",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let sessions = std::fs::read_dir(temp.path().join("data/sessions"))
+        .expect("sessions dir")
+        .filter_map(Result::ok)
+        .flat_map(|project| {
+            std::fs::read_dir(project.path())
+                .into_iter()
+                .flatten()
+                .filter_map(Result::ok)
+        })
+        .map(|session| session.path())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        sessions.len(),
+        1,
+        "continue must not create a second session"
+    );
+    let lines = std::fs::read_to_string(&sessions[0]).expect("session");
+    assert_eq!(
+        lines
+            .lines()
+            .filter(|line| line.contains("\"user\""))
+            .count(),
+        2
+    );
+}

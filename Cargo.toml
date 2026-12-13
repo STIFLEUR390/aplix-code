@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = ["crates/proto", "crates/tools", "crates/engine", "crates/store", "crates/cli"]
+# src-tauri reste un crate autonome (binaire Tauri, son propre Cargo.lock).
+exclude = ["src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/STIFLEUR390/aplix-code"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "sync", "time", "signal"] }
+tokio-util = "0.7"
+thiserror = "2"
+async-trait = "0.1"
+sha2 = "0.10"
+dirs = "6"
+globset = "0.4"
+ignore = "0.4"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.29"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+tempfile = "3"

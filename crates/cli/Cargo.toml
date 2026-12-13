@@ -1,0 +1,29 @@
+[package]
+name = "aplix-code-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "aplix"
+path = "src/main.rs"
+
+[dependencies]
+aplix-proto = { path = "../proto" }
+aplix-tools = { path = "../tools" }
+aplix-engine = { path = "../engine" }
+aplix-store = { path = "../store" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+clap.workspace = true
+crossterm.workspace = true
+dirs.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+anyhow = "1"
+
+[dev-dependencies]
+tempfile.workspace = true
