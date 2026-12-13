@@ -105,9 +105,13 @@ initial, le dépôt distant est lié.
 - Panneau d'approbations non bloquant.
 - Palette de commandes `⌘K`, raccourcis, thème sombre et clair.
 - Virtualisation des longues listes, budget de frame < 16 ms.
+- Tests de l'app pilotés par MCP (`tauri-plugin-mcp-bridge` + `mcp-server-tauri`) :
+  screenshot, DOM snapshot, clics, saisie, logs console, capture IPC.
 
 **Fini quand**
 
+- Un parcours complet (prompt → tool calls → diff → approbation → fichier écrit) est joué
+  sans intervention manuelle, avec screenshots et DOM comme preuve.
 - Ouvrir deux projets = deux fenêtres, deux sessions isolées.
 - Un changement de 5 fichiers se relit et s'approuve sans toucher au terminal.
 - Le terminal de l'app affiche une commande lancée par l'agent **et** par l'humain.

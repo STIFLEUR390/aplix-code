@@ -66,6 +66,17 @@ besoin (les composables Vue suffisent), pas de `node_modules` de 400 Mo.
 | `clippy` / `rustfmt` | MIT / Apache-2.0 | lint et format |
 | `eslint` + `prettier` | MIT | frontend |
 | `gh` | MIT | repo, PR, releases |
+| `@hypothesi/tauri-mcp-server` | MIT | MCP qui pilote l'app Tauri : screenshots, DOM, clics, logs, IPC — **dev uniquement** |
+| `@hypothesi/tauri-mcp-cli` | MIT | même chose en ligne de commande (`tauri-mcp driver-session start`) |
+| `tauri-plugin-mcp-bridge` (crate) | MIT | pont dans l'app, **activé en dev seulement**, jamais dans un build de release |
+| `tauri-driver` + `WebKitWebDriver` | MIT / Apache-2.0 | prérequis Linux du mode automation |
+
+Notes sur `mcp-server-tauri` (hypothesi, 343 ★, MIT) : 19 outils (UI automation, IPC,
+logs, mobile), Node 20+, Tauri CLI, nécessite le plugin `tauri-plugin-mcp-bridge` dans
+`src-tauri`. Le projet indique lui-même être développé par des agents et pouvoir contenir
+des bugs : il sert à **vérifier**, jamais à démontrer la correction. Le bridge est une
+surface d'exécution de code (webview, IPC) → il doit être compilé hors des builds de
+release (feature `dev-tools`, `cfg!(debug_assertions)`).
 
 ## 4. Ce qu'on n'installe pas, volontairement
 
