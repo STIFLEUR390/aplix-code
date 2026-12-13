@@ -38,10 +38,13 @@ cargo check --manifest-path src-tauri/Cargo.toml   # crate Tauri, hors workspace
 APLIX_MOCK_SCRIPT=/tmp/script.json \
   cargo run -p aplix-code-cli -- -p "test" --provider mock --mode yolo
 
-# vrai provider OpenAI-compatible
-APLIX_API_KEY=… APLIX_MODEL=gpt-4o-mini \
+# vrai provider OpenAI-compatible (ex. FreeLLMAPI)
+APLIX_API_KEY=… APLIX_BASE_URL=https://ia-freellmapi.applix.fr/v1 APLIX_MODEL=auto \
   cargo run -p aplix-code-cli -- -p "…" --mode auto-edit
 ```
+
+Vérifié le 2026-12-13 avec FreeLLMAPI (`auto`) : création de fichiers, refus en `plan`,
+`--continue` avec rejeu des appels d'outils.
 
 Variables d'isolation (tests, CI) : `APLIX_DATA_DIR`, `APLIX_CACHE_DIR`,
 `APLIX_CONFIG_DIR`. Sessions : `$APLIX_DATA_DIR/sessions/<hash-projet>/<id>.jsonl`.

@@ -21,9 +21,10 @@ initial, le dépôt distant est lié.
 
 ## Phase 1 — Moteur + CLI (2–3 semaines)
 
-**État : implémenté.** Le code et les tests hors réseau sont livrés. Reste la vérification
-manuelle de bout en bout avec un vrai provider (`APLIX_API_KEY`) : deux fichiers produits,
-refus en `plan`, coût d'un tour réel.
+**État : implémenté et vérifié de bout en bout** avec un endpoint OpenAI-compatible
+(FreeLLMAPI, modèle `auto`) : `aplix -p "ajoute un README et un .gitignore"` produit
+exactement ces deux fichiers, `supprime le dossier build` est refusé en `plan`, et
+`--continue` rejoue l'historique complet (appels d'outils inclus).
 
 **Livrables**
 
