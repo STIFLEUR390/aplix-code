@@ -1,0 +1,87 @@
+# 05 — Dépendances et licences
+
+Politique : le projet est **MIT**. Sont acceptées les licences **MIT, Apache-2.0, BSD-2/3,
+ISC, MPL-2.0, Zlib, Unicode-3.0**. Sont **interdites** : GPL-2/3, AGPL, SSPL, BUSL, et
+toute licence « source available ».
+
+Règle : aucune dépendance n'entre dans un `Cargo.toml` ou un `package.json` sans être
+listée ici. `cargo-deny` (à ajouter au scaffold CI) fait respecter la politique.
+
+## 1. Backend (Rust)
+
+| Crate | Version cible | Licence | Rôle | Risque |
+|---|---|---|---|---|
+| `genai` | `0.7` (pin) | Apache-2.0 | transport multi-protocole (Chat, Responses, Messages, Gemini, OpenAI-compat) | API mouvante en 0.8 alpha → **pin exact**, isolé dans `crates/proto` |
+| `tauri` | `2` | MIT / Apache-2.0 | coquille desktop + IPC + sidecar | webview système (WebKitGTK sur Linux) |
+| `tokio` | `1` | MIT | runtime async | — |
+| `serde` / `serde_json` | `1` | MIT / Apache-2.0 | sérialisation, IR, fixtures | — |
+| `clap` | `4` | MIT / Apache-2.0 | CLI | — |
+| `ratatui` + `crossterm` | `0.29` / `0.29` | MIT | TUI | rendu terminal uniquement |
+| `ignore` | `0.4` | Unlicense / MIT | respect du `.gitignore` pour la recherche | — |
+| `globset` | `0.4` | Unlicense / MIT | matching des règles de permission | jokers, voir §06 spec |
+| `similar` | `2` | Apache-2.0 | calcul de diff | — |
+| `tree-sitter` + grammaires | `0.25` | MIT | découpe de code pour le contexte | une grammaire = un crate, à n'ajouter qu'en phase 3 |
+| `portable-pty` | `0.9` | MIT | terminal de l'app desktop côté Rust (si xterm.js seul ne suffit pas) | optionnel |
+| `sha2` | `0.10` | MIT / Apache-2.0 | hash des sorties réduites, hash chaîné | — |
+| `dirs` | `6` | MIT / Apache-2.0 | chemins de config/cache par OS | — |
+| `thiserror` | `2` | MIT / Apache-2.0 | erreurs typées aux frontières | — |
+| `tracing` + `tracing-subscriber` | `0.1` / `0.3` | MIT | logs structurés locaux | — |
+| `zeroize` | `1` | MIT / Apache-2.0 | effacement des secrets en mémoire | — |
+| `secret-service` / `keyring` | selon OS | MIT / Apache-2.0 | trousseau système | Linux headless : fallback fichier 0600 |
+| `toml` ou `json5` | — | — | **non retenu** : `serde_json` suffit pour la config | — |
+
+Interdits explicites, et pourquoi :
+
+| Crate | Licence | Pourquoi non |
+|---|---|---|
+| crates de Zed (`rope`, `text`, `gpui`) | GPL-3.0 | contamine le MIT |
+| code de Lumo Code / Claurst | GPL-3.0 | idem |
+| `rmcp` < 3 | MIT | deux advisories RUSTSEC ouverts (SSRF OAuth, buffering) → n'ajouter MCP qu'avec `rmcp` ≥ 3 |
+
+## 2. Frontend (TypeScript)
+
+| Paquet | Version | Licence | Rôle |
+|---|---|---|---|
+| `vue` | `3.5` | MIT | framework UI |
+| `vite` | `8` | MIT | build/dev server |
+| `typescript` | `6` | Apache-2.0 | typage |
+| `vue-tsc` | `3` | MIT | type-check du build |
+| `@tauri-apps/api` | `2` | MIT / Apache-2.0 | IPC et événements |
+| `@tauri-apps/plugin-opener` | `2` | MIT / Apache-2.0 | ouvrir un lien externe |
+| `codemirror` (`@codemirror/*`) | `6` | MIT | éditeur de code |
+| `@codemirror/merge` | `6` | MIT | vue diff côte à côte |
+| `@xterm/xterm` + `@xterm/addon-fit` | `5` | MIT | terminal |
+| `markdown-it` (ou `marked`) | — | MIT | rendu du chat, à ajouter en phase 4 |
+| `shiki` (optionnel) | — | MIT | coloration hors éditeur, si CodeMirror ne suffit pas |
+
+Règles frontend : pas de framework CSS lourd, pas de state manager avant d'en avoir
+besoin (les composables Vue suffisent), pas de `node_modules` de 400 Mo.
+
+## 3. Outils de développement
+
+| Outil | Licence | Usage |
+|---|---|---|
+| `cargo-deny` | MIT / Apache-2.0 | licences, advisories, doublons |
+| `cargo-nextest` | MIT / Apache-2.0 | tests plus rapides |
+| `clippy` / `rustfmt` | MIT / Apache-2.0 | lint et format |
+| `eslint` + `prettier` | MIT | frontend |
+| `gh` | MIT | repo, PR, releases |
+
+## 4. Ce qu'on n'installe pas, volontairement
+
+- Pas de framework de plugins, pas de bus d'événements externe : le daemon suffit.
+- Pas de base de données : JSONL et un index en mémoire.
+- Pas de conteneur : le binaire est statique si possible.
+- Pas de télémétrie, donc aucun SDK d'analytics.
+
+## 5. Suivi
+
+À chaque ajout :
+
+1. vérifier la licence dans `cargo metadata` / `package.json` ;
+2. l'ajouter au tableau ci-dessus avec son rôle réel ;
+3. si un advisory existe, écrire la raison et **la condition de sortie** dans `deny.toml` ;
+4. si la licence est ambiguë, ne pas l'ajouter.
+
+Le `deny.toml` du projet devra ressembler à celui de Lumo Code sur ce point précis : un
+`ignore` sans condition de sortie est une dette déguisée en configuration.
