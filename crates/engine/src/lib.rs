@@ -289,7 +289,9 @@ impl Engine {
                 self.session.append_turn(&turn)?;
             }
 
-            if calls.is_empty() || stop == StopReason::EndTurn {
+            // A tool call is a tool call, whatever stop reason the provider
+            // reported: OpenAI Responses says `completed` with a function call.
+            if calls.is_empty() {
                 emit(
                     events,
                     Event::TurnEnd {

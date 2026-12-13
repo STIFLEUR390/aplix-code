@@ -1,0 +1,85 @@
+{
+  "protocol": "openai-resp",
+  "steps": [
+    [
+      {
+        "type": "reasoning",
+        "text": "The user asks"
+      },
+      {
+        "type": "reasoning",
+        "text": " to"
+      },
+      {
+        "type": "reasoning",
+        "text": " read README.md then"
+      },
+      {
+        "type": "reasoning",
+        "text": " respond"
+      },
+      {
+        "type": "reasoning",
+        "text": " with the"
+      },
+      {
+        "type": "reasoning",
+        "text": " word \"bonjour\". Let me read"
+      },
+      {
+        "type": "reasoning",
+        "text": " it"
+      },
+      {
+        "type": "reasoning",
+        "text": "."
+      },
+      {
+        "type": "tool_call",
+        "id": "call_ab011763711d4e4a9d16b18f",
+        "name": "read",
+        "args": {
+          "path": "README.md"
+        }
+      },
+      {
+        "type": "usage",
+        "input": 1145,
+        "output": 40,
+        "cached": 1088
+      },
+      {
+        "type": "done",
+        "stop": "end_turn"
+      }
+    ],
+    [
+      {
+        "type": "reasoning",
+        "text": "Just"
+      },
+      {
+        "type": "reasoning",
+        "text": " respond with the"
+      },
+      {
+        "type": "reasoning",
+        "text": " word bonjour."
+      },
+      {
+        "type": "text",
+        "text": "bonjour"
+      },
+      {
+        "type": "usage",
+        "input": 1195,
+        "output": 13,
+        "cached": 1088
+      },
+      {
+        "type": "done",
+        "stop": "end_turn"
+      }
+    ]
+  ]
+}

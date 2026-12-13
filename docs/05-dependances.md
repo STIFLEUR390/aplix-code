@@ -11,7 +11,7 @@ listée ici. `cargo-deny` (à ajouter au scaffold CI) fait respecter la politiqu
 
 | Crate | Version cible | Licence | Rôle | Risque |
 |---|---|---|---|---|
-| `genai` | `=0.7.0` (pin) | MIT / Apache-2.0 | transport multi-protocole (Chat Completions, Responses, Messages, Gemini, Ollama) ; `proto` est le seul crate qui le connaît | API mouvante en 0.8 alpha → **pin exact** ; `Endpoint` sans `/` final perd le dernier segment d'URL (voir `.ai-memory/errors.md`) |
+| `genai` | `=0.7.0` (pin) | MIT / Apache-2.0 | transport multi-protocole (Chat Completions, Responses, Messages, Gemini, Ollama) ; vérifié en live sur Chat Completions, Messages et Responses ; `proto` est le seul crate qui le connaît | API mouvante en 0.8 alpha → **pin exact** ; `Endpoint` sans `/` final perd le dernier segment d'URL (voir `.ai-memory/errors.md`) |
 | `tauri` | `2` | MIT / Apache-2.0 | coquille desktop + IPC + sidecar | webview système (WebKitGTK sur Linux) |
 | `tokio` | `1` | MIT | runtime async | — |
 | `serde` / `serde_json` | `1` | MIT / Apache-2.0 | sérialisation, IR, fixtures | — |

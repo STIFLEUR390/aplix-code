@@ -1,0 +1,41 @@
+{
+  "protocol": "anthropic",
+  "steps": [
+    [
+      {
+        "type": "tool_call",
+        "id": "call_0e30b1d183314b048d7641a4",
+        "name": "read",
+        "args": {
+          "path": "README.md"
+        }
+      },
+      {
+        "type": "usage",
+        "input": 1173,
+        "output": 42,
+        "cached": 1152
+      },
+      {
+        "type": "done",
+        "stop": "tool_use"
+      }
+    ],
+    [
+      {
+        "type": "text",
+        "text": "bonjour"
+      },
+      {
+        "type": "usage",
+        "input": 1225,
+        "output": 22,
+        "cached": 0
+      },
+      {
+        "type": "done",
+        "stop": "end_turn"
+      }
+    ]
+  ]
+}

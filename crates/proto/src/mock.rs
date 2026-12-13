@@ -23,6 +23,10 @@ pub struct MockStep {
     pub tool_calls: Vec<MockToolCall>,
     #[serde(default)]
     pub usage: Option<Usage>,
+    /// Overrides the stop reason the provider reports (some protocols report
+    /// `completed` while still returning tool calls).
+    #[serde(default)]
+    pub stop: Option<StopReason>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -132,11 +136,11 @@ impl Provider for MockProvider {
         if let Some(usage) = step.usage {
             send(ProviderEvent::Usage(usage)).await?;
         }
-        let stop = if step.tool_calls.is_empty() {
+        let stop = step.stop.unwrap_or(if step.tool_calls.is_empty() {
             StopReason::EndTurn
         } else {
             StopReason::ToolUse
-        };
+        });
         send(ProviderEvent::Done { stop }).await?;
         Ok(())
     }

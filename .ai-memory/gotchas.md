@@ -45,5 +45,10 @@
 - **Mesure** : `APLIX_NO_REDUCE=1` et `APLIX_NO_CACHE=1` sont réservés au benchmark ;
   `APLIX_ESTIMATE_TOKENS=1` remplace l'usage par la taille réelle de la requête.
 - **Fixtures** : format `{"protocol":"…","steps":[[events…]]}` ; une fixture est neutre au
-  protocole (événements IR), pas une capture wire. Le fichier
-  `crates/proto/tests/fixtures/openai/recorded-live.json` est une capture réelle.
+  protocole (événements IR), pas une capture wire. Les fichiers `recorded-*.json` sont des
+  captures réelles (gateway local) pour OpenAI, Anthropic et Responses.
+- **Stop reason ≠ fin de tour** : OpenAI Responses renvoie `completed` avec un function
+  call. La boucle exécute dès que `calls` n'est pas vide, jamais sur la seule valeur du
+  stop reason (régression testée).
+- **Gemini** : le gateway local n'expose pas `/v1beta`, l'appel échoue proprement en 404.
+  Le mapping Gemini reste couvert par la fixture synthétique.

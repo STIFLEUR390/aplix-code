@@ -119,3 +119,29 @@ async fn replays_a_recorded_live_stream() {
             .any(|event| matches!(event, ProviderEvent::Usage(_)))
     );
 }
+
+/// Real captures from an OpenAI-compatible gateway speaking three protocols.
+/// Each one contains at least one tool call; replaying needs no network.
+#[tokio::test]
+async fn replays_recorded_tool_streams_for_every_supported_protocol() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    for protocol in ["openai", "anthropic", "openai_resp"] {
+        let events = replay(&root.join(protocol).join("recorded-tools.json")).await;
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, ProviderEvent::ToolCall { .. })),
+            "{protocol}: no tool call in the recording"
+        );
+        assert!(
+            matches!(events.last(), Some(ProviderEvent::Done { .. })),
+            "{protocol}: no done event"
+        );
+        assert!(
+            events
+                .iter()
+                .any(|event| matches!(event, ProviderEvent::Usage(_))),
+            "{protocol}: usage was not captured"
+        );
+    }
+}

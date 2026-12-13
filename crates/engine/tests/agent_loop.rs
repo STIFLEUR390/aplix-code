@@ -175,6 +175,19 @@ async fn ask_mode_writes_after_approval() {
 }
 
 #[tokio::test]
+async fn executes_tool_calls_even_when_the_provider_reports_end_turn() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let script = r#"{"steps":[
+        {"text":"","stop":"end_turn","tool_calls":[{"name":"write","args":{"path":"resp.txt","content":"ok"}}]},
+        {"text":"fini"}
+    ]}"#;
+    let (mut engine, _) = engine(temp.path(), script, Mode::Yolo);
+    let (result, _) = run(&mut engine, "écris resp.txt").await;
+    result.expect("turn");
+    assert!(temp.path().join("resp.txt").exists());
+}
+
+#[tokio::test]
 async fn cancelled_turn_returns_cancelled() {
     let temp = tempfile::tempdir().expect("tempdir");
     let (mut engine, _) = engine(temp.path(), r#"{"steps":[{"text":"jamais"}]}"#, Mode::Yolo);
