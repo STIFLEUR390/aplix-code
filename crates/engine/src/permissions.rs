@@ -145,15 +145,36 @@ impl Policy {
     }
 
     pub fn load_from(mode: Mode, path: &Path) -> Self {
-        let policy = Self::new(mode);
-        let Ok(text) = std::fs::read_to_string(path) else {
+        Self::new(mode).merge_file(path)
+    }
+
+    /// Global rules plus the project rules, only when the project is trusted.
+    pub fn for_workspace(mode: Mode, workspace: &Path) -> Self {
+        let policy = Self::load(mode);
+        let project = workspace.join(".aplix/permissions.json");
+        if !project.exists() {
             return policy;
+        }
+        if aplix_store::trust::is_trusted(workspace) {
+            policy.merge_file(&project)
+        } else {
+            tracing::warn!(
+                "ignoring {} until `aplix trust` is run in this repository",
+                project.display()
+            );
+            policy
+        }
+    }
+
+    fn merge_file(self, path: &Path) -> Self {
+        let Ok(text) = std::fs::read_to_string(path) else {
+            return self;
         };
         match serde_json::from_str::<RulesFile>(&text) {
-            Ok(rules) => policy.with_rules(rules),
+            Ok(rules) => self.with_rules(rules),
             Err(error) => {
                 tracing::warn!("ignoring invalid {}: {error}", path.display());
-                policy
+                self
             }
         }
     }

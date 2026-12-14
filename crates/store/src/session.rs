@@ -6,6 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use aplix_proto::{Block, Role, Turn};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 use crate::paths;
 
@@ -26,12 +27,19 @@ pub struct SessionEvent {
     pub ts: i64,
     pub kind: String,
     pub body: Value,
+    /// Hash of the previous event, when chaining is enabled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prev: Option<String>,
+    /// `sha256(prev | seq | ts | kind | body)`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hash: Option<String>,
 }
 
 #[derive(Debug)]
 pub struct SessionStore {
     path: PathBuf,
     seq: u64,
+    last_hash: Option<String>,
 }
 
 impl SessionStore {
@@ -44,7 +52,11 @@ impl SessionStore {
         fs::create_dir_all(&dir)?;
         let path = dir.join(format!("{}.jsonl", new_id()));
         fs::write(&path, "")?;
-        Ok(Self { path, seq: 0 })
+        Ok(Self {
+            path,
+            seq: 0,
+            last_hash: None,
+        })
     }
 
     pub fn open(path: impl Into<PathBuf>) -> Result<Self, StoreError> {
@@ -52,8 +64,14 @@ impl SessionStore {
         if !path.is_file() {
             return Err(StoreError::NotFound(path.display().to_string()));
         }
-        let seq = last_seq(&path)?;
-        Ok(Self { path, seq })
+        let events = read_events(&path)?;
+        let seq = events.last().map(|event| event.seq).unwrap_or(0);
+        let last_hash = events.last().and_then(|event| event.hash.clone());
+        Ok(Self {
+            path,
+            seq,
+            last_hash,
+        })
     }
 
     /// Resume by session id inside the project of `workspace`.
@@ -101,7 +119,11 @@ impl SessionStore {
             .ok_or_else(|| StoreError::NotFound(source.path().display().to_string()))?;
         let path = dir.join(format!("{}.jsonl", new_id()));
         fs::write(&path, "")?;
-        let mut fork = Self { path, seq: 0 };
+        let mut fork = Self {
+            path,
+            seq: 0,
+            last_hash: None,
+        };
         fork.append("meta", serde_json::json!({"parent": parent}))?;
         for event in source.events()? {
             fork.append(&event.kind, event.body)?;
@@ -126,11 +148,22 @@ impl SessionStore {
 
     pub fn append(&mut self, kind: &str, body: Value) -> Result<SessionEvent, StoreError> {
         self.seq += 1;
+        let ts = now_secs();
+        let chained = chain_enabled();
+        let prev = if chained {
+            self.last_hash.clone()
+        } else {
+            None
+        };
+        let hash = chained.then(|| chain_hash(prev.as_deref(), self.seq, ts, kind, &body));
+        self.last_hash = hash.clone();
         let event = SessionEvent {
             seq: self.seq,
-            ts: now_secs(),
+            ts,
             kind: kind.to_string(),
             body,
+            prev,
+            hash,
         };
         let mut file = OpenOptions::new().append(true).open(&self.path)?;
         writeln!(file, "{}", serde_json::to_string(&event)?)?;
@@ -206,11 +239,92 @@ fn now_secs() -> i64 {
         .unwrap_or(0)
 }
 
-fn last_seq(path: &Path) -> Result<u64, StoreError> {
-    Ok(read_events(path)?
-        .last()
-        .map(|event| event.seq)
-        .unwrap_or(0))
+fn chain_enabled() -> bool {
+    std::env::var_os("APLIX_NO_CHAIN").is_none()
+}
+
+pub fn chain_hash(prev: Option<&str>, seq: u64, ts: i64, kind: &str, body: &Value) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(prev.unwrap_or("").as_bytes());
+    hasher.update([0]);
+    hasher.update(seq.to_string().as_bytes());
+    hasher.update([0]);
+    hasher.update(ts.to_string().as_bytes());
+    hasher.update([0]);
+    hasher.update(kind.as_bytes());
+    hasher.update([0]);
+    hasher.update(serde_json::to_string(body).unwrap_or_default().as_bytes());
+    hasher
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifyReport {
+    pub events: usize,
+    /// False for sessions written before hash chaining existed.
+    pub chained: bool,
+    /// First sequence number whose hash or `prev` does not verify.
+    pub first_broken: Option<u64>,
+}
+
+impl VerifyReport {
+    pub fn ok(&self) -> bool {
+        self.first_broken.is_none()
+    }
+}
+
+/// Local integrity check: proves the file was not modified after the fact.
+/// Not a third-party proof (the hash lives on the same machine).
+pub fn verify(path: &Path) -> Result<VerifyReport, StoreError> {
+    let text = fs::read_to_string(path)?;
+    let mut events = Vec::new();
+    let mut broken = None;
+    for (index, line) in text.lines().enumerate() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        match serde_json::from_str::<SessionEvent>(line) {
+            Ok(event) => events.push(event),
+            Err(_) => broken = Some(index as u64 + 1),
+        }
+    }
+    let chained = events.iter().any(|event| event.hash.is_some());
+    let mut previous: Option<String> = None;
+    for event in &events {
+        if broken.is_some() {
+            break;
+        }
+        if !chained {
+            continue;
+        }
+        let Some(stored) = &event.hash else {
+            broken = Some(event.seq);
+            continue;
+        };
+        if event.prev != previous {
+            broken = Some(event.seq);
+            continue;
+        }
+        let recomputed = chain_hash(
+            event.prev.as_deref(),
+            event.seq,
+            event.ts,
+            &event.kind,
+            &event.body,
+        );
+        if &recomputed != stored {
+            broken = Some(event.seq);
+        }
+        previous = Some(stored.clone());
+    }
+    Ok(VerifyReport {
+        events: events.len(),
+        chained,
+        first_broken: broken,
+    })
 }
 
 fn read_events(path: &Path) -> Result<Vec<SessionEvent>, StoreError> {
@@ -304,6 +418,57 @@ mod tests {
         assert_eq!(events[0].kind, "meta");
         assert_eq!(events[0].body["parent"], source.id());
         assert_eq!(fork.replay().expect("replay").len(), 1);
+    }
+
+    #[test]
+    fn hash_chain_detects_a_modified_line() {
+        let temp = temp();
+        let mut store = SessionStore::create_in(temp.path(), temp.path()).expect("create");
+        store
+            .append("user", serde_json::json!({"text": "un"}))
+            .expect("append");
+        store
+            .append("user", serde_json::json!({"text": "deux"}))
+            .expect("append");
+        let report = verify(store.path()).expect("verify");
+        assert!(report.ok());
+        assert!(report.chained);
+        assert_eq!(report.events, 2);
+
+        let path = store.path().to_path_buf();
+        let text = fs::read_to_string(&path).expect("read");
+        let tampered = text.replace("deux", "trois");
+        fs::write(&path, tampered).expect("write");
+        let report = verify(&path).expect("verify");
+        assert!(!report.ok());
+        assert_eq!(report.first_broken, Some(2));
+    }
+
+    #[test]
+    fn sessions_without_chain_still_verify() {
+        let temp = temp();
+        let mut store = SessionStore::create_in(temp.path(), temp.path()).expect("create");
+        store
+            .append("user", serde_json::json!({"text": "un"}))
+            .expect("append");
+        let path = store.path().to_path_buf();
+        // Simulate a phase-1 session: remove the chain fields.
+        let text = fs::read_to_string(&path).expect("read");
+        let stripped = text
+            .lines()
+            .map(|line| {
+                let mut value: Value = serde_json::from_str(line).expect("json");
+                let object = value.as_object_mut().expect("object");
+                object.remove("prev");
+                object.remove("hash");
+                value.to_string()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        fs::write(&path, format!("{stripped}\n")).expect("write");
+        let report = verify(&path).expect("verify");
+        assert!(report.ok());
+        assert!(!report.chained);
     }
 
     #[test]

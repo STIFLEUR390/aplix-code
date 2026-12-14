@@ -1,11 +1,15 @@
 mod args;
+mod attach;
 mod headless;
+mod serve;
 mod setup;
+mod trust;
 mod tui;
+mod verify;
 
 use std::process::ExitCode;
 
-use args::Args;
+use args::{Args, Command};
 use clap::Parser;
 
 #[tokio::main]
@@ -22,10 +26,18 @@ async fn main() -> ExitCode {
 }
 
 async fn run(args: Args) -> anyhow::Result<u8> {
-    let mut setup = setup::build(&args)?;
-    match args.prompt.clone() {
-        Some(prompt) => headless::run(&mut setup.engine, args.json, &prompt).await,
-        None => tui::run(&mut setup.engine).await,
+    match args.command {
+        Some(Command::Serve) => serve::run().await,
+        Some(Command::Attach { session }) => attach::run(session).await,
+        Some(Command::Trust) => trust::run(),
+        Some(Command::Verify { session, all }) => verify::run(session, all),
+        None => {
+            let mut setup = setup::build(&args)?;
+            match args.prompt.clone() {
+                Some(prompt) => headless::run(&mut setup.engine, args.json, &prompt).await,
+                None => tui::run(&mut setup.engine).await,
+            }
+        }
     }
 }
 

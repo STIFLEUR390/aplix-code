@@ -209,3 +209,74 @@ fn fixture_provider_replays_offline() {
     assert_eq!(last["type"], "result");
     assert!(!last["text"].as_str().unwrap_or_default().is_empty());
 }
+
+fn run_bin(dir: &Path, args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_aplix"))
+        .args(args)
+        .current_dir(dir)
+        .env("APLIX_DATA_DIR", dir.join("data"))
+        .env("APLIX_CACHE_DIR", dir.join("cache"))
+        .env("APLIX_CONFIG_DIR", dir.join("config"))
+        .env("APLIX_MOCK_SCRIPT", dir.join("mock.json"))
+        .output()
+        .expect("run aplix")
+}
+
+#[test]
+fn verify_reports_a_chain_and_detects_tampering() {
+    let temp = TempDir::new().expect("tempdir");
+    std::fs::write(
+        temp.path().join("mock.json"),
+        json!({"steps": [{"text": "bonjour"}]}).to_string(),
+    )
+    .expect("script");
+    assert!(
+        run_bin(
+            temp.path(),
+            &["-p", "salut", "--provider", "mock", "--mode", "plan"]
+        )
+        .status
+        .success()
+    );
+
+    let output = run_bin(temp.path(), &["verify", "--all"]);
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stdout).contains("ok"));
+
+    // Tamper with the recorded text: the local hash chain must notice.
+    let session = std::fs::read_dir(temp.path().join("data/sessions"))
+        .expect("sessions")
+        .filter_map(Result::ok)
+        .flat_map(|project| {
+            std::fs::read_dir(project.path())
+                .into_iter()
+                .flatten()
+                .filter_map(Result::ok)
+        })
+        .map(|entry| entry.path())
+        .next()
+        .expect("session file");
+    let text = std::fs::read_to_string(&session).expect("read");
+    std::fs::write(&session, text.replace("bonjour", "salut")).expect("tamper");
+
+    let output = run_bin(temp.path(), &["verify", "--all"]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stdout).contains("cassé"));
+}
+
+#[test]
+fn trust_prints_the_fingerprint_and_writes_the_store() {
+    let temp = TempDir::new().expect("tempdir");
+    std::fs::create_dir_all(temp.path().join(".aplix")).expect("aplix");
+    std::fs::write(temp.path().join(".aplix/permissions.json"), "{}").expect("rules");
+
+    let output = run_bin(temp.path(), &["trust"]);
+    assert!(output.status.success());
+    let fingerprint = String::from_utf8_lossy(&output.stdout)
+        .split_whitespace()
+        .next()
+        .expect("fingerprint")
+        .to_string();
+    assert_eq!(fingerprint.len(), 64);
+    assert!(temp.path().join("config/trust.json").is_file());
+}

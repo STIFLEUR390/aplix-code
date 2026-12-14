@@ -1,0 +1,13 @@
+//! Daemon: one process, many sessions, one lease per session.
+
+pub mod client;
+pub mod rpc;
+pub mod server;
+pub mod session;
+pub mod worktree;
+
+pub use client::Client;
+pub use rpc::Error as RpcError;
+pub use server::{Config, ServerHandle, serve};
+pub use session::SessionHandle;
+pub use worktree::Worktree;

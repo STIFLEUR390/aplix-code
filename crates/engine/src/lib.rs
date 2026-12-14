@@ -31,7 +31,7 @@ const KEEP_LAST_TURNS: usize = 6;
 const NUDGE_TEXT: &str =
     "[système] Il reste peu d'étapes. Termine la tâche ou explique ce qui bloque.";
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
     Delta {

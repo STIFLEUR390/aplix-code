@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/proto", "crates/tools", "crates/engine", "crates/store", "crates/cli"]
+members = ["crates/proto", "crates/tools", "crates/engine", "crates/store", "crates/daemon", "crates/cli"]
 # src-tauri reste un crate autonome (binaire Tauri, son propre Cargo.lock).
 exclude = ["src-tauri"]
 

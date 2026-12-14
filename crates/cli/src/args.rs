@@ -1,4 +1,4 @@
-use clap::Parser;
+use clap::{Parser, Subcommand};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -51,4 +51,29 @@ pub struct Args {
     /// Base URL OpenAI-compatible (défaut : $APLIX_BASE_URL).
     #[arg(long)]
     pub base_url: Option<String>,
+
+    #[command(subcommand)]
+    pub command: Option<Command>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Lance le daemon sur la socket locale (premier plan).
+    Serve,
+    /// S'attache à une session vivante du daemon.
+    Attach {
+        /// Session à piloter (défaut : la plus récente).
+        #[arg(long)]
+        session: Option<String>,
+    },
+    /// Fait confiance au dépôt courant par empreinte.
+    Trust,
+    /// Vérifie la chaîne de hash d'une session.
+    Verify {
+        /// Identifiant de session (défaut : la dernière du projet).
+        session: Option<String>,
+        /// Vérifie toutes les sessions de tous les projets.
+        #[arg(long)]
+        all: bool,
+    },
 }

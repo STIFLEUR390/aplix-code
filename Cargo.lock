@@ -87,6 +87,7 @@ name = "aplix-code-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "aplix-daemon",
  "aplix-engine",
  "aplix-proto",
  "aplix-store",
@@ -101,6 +102,23 @@ dependencies = [
  "tokio-util",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "aplix-daemon"
+version = "0.1.0"
+dependencies = [
+ "aplix-engine",
+ "aplix-proto",
+ "aplix-store",
+ "aplix-tools",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-util",
+ "tracing",
 ]
 
 [[package]]
