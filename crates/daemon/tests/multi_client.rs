@@ -577,3 +577,63 @@ async fn review_mode_proposes_then_accepts_a_write() {
     assert!(changes.as_array().expect("array").is_empty());
     server.shutdown().await;
 }
+
+/// Attaching twice on the same connection used to subscribe the event stream
+/// twice, so every event arrived twice and a client saw two permission prompts
+/// for one tool call.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn attaching_twice_does_not_duplicate_the_event_stream() {
+    let temp = TempDir::new().expect("tempdir");
+    let repo = repo(temp.path());
+    let config = Config {
+        socket: temp.path().join("daemon.sock"),
+        sessions_root: temp.path().join("sessions"),
+        worktrees_root: temp.path().join("worktrees"),
+        provider: "mock".into(),
+        default_model: "mock".into(),
+        base_url: None,
+        mock_script: Some(script(temp.path())),
+        default_mode: Mode::Yolo,
+        token: "test-token".into(),
+    };
+    let server = aplix_daemon::serve(config).await.expect("serve");
+    let client = connect(&server).await;
+
+    let id = client
+        .call("session.create", json!({"cwd": repo}))
+        .await
+        .expect("create")["id"]
+        .as_str()
+        .expect("id")
+        .to_string();
+    for _ in 0..2 {
+        client
+            .call("session.attach", json!({"id": id}))
+            .await
+            .expect("attach");
+    }
+
+    let mut events = client.subscribe();
+    client
+        .call("session.prompt", json!({"id": id, "text": "lis a.txt"}))
+        .await
+        .expect("prompt");
+    let seen = drain_until_turn_end(&mut events).await;
+    assert_eq!(
+        seen.iter()
+            .filter(|event| matches!(event, Event::TurnEnd { .. }))
+            .count(),
+        1,
+        "{seen:?}"
+    );
+
+    // Nothing is still queued behind the first turn end.
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    while let Ok(entry) = events.try_recv() {
+        assert!(
+            !matches!(entry.event, Event::TurnEnd { .. }),
+            "duplicate turn end: {:?}",
+            entry.event
+        );
+    }
+}

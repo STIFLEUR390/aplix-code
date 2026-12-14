@@ -262,6 +262,9 @@ async fn handle_connection(
 
     let mut lines = BufReader::new(read).lines();
     let mut authenticated = false;
+    // One event forwarder per session: attaching twice on the same connection
+    // must not duplicate the stream.
+    let mut subscribed = std::collections::HashSet::new();
     while let Some(line) = lines.next_line().await? {
         if line.trim().is_empty() {
             continue;
@@ -278,7 +281,15 @@ async fn handle_connection(
             }
         };
         let id = request.id.clone().unwrap_or(Value::Null);
-        let result = dispatch(&state, connection, &mut authenticated, &out_tx, request).await;
+        let result = dispatch(
+            &state,
+            connection,
+            &mut authenticated,
+            &mut subscribed,
+            &out_tx,
+            request,
+        )
+        .await;
         let response = rpc::response(id, result);
         let _ = out_tx
             .send(serde_json::to_string(&response).unwrap_or_default())
@@ -305,6 +316,7 @@ async fn dispatch(
     state: &Arc<State>,
     connection: u64,
     authenticated: &mut bool,
+    subscribed: &mut std::collections::HashSet<String>,
     out: &mpsc::Sender<String>,
     request: Request,
 ) -> Result<Value, Error> {
@@ -355,7 +367,9 @@ async fn dispatch(
                 }
             };
             drop(lease);
-            subscribe(&session, out.clone());
+            if subscribed.insert(id.clone()) {
+                subscribe(&session, out.clone());
+            }
             Ok(json!({"lease": leased}))
         }
         "session.prompt" => {
