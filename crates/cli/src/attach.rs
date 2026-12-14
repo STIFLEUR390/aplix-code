@@ -2,11 +2,10 @@ use std::io::Write;
 
 use anyhow::Context;
 use aplix_daemon::Client;
-use aplix_engine::{Decision, Event};
+use aplix_engine::Event;
 use serde_json::json;
 
-/// Attach to a live daemon session. The lease decides who may drive it; the
-/// other clients only observe.
+/// `aplix attach`: connect, pick a session (or create one), then drive it.
 pub async fn run(session: Option<String>) -> anyhow::Result<u8> {
     let socket = aplix_store::data_dir().join("daemon.sock");
     let client = Client::connect(&socket).await.with_context(|| {
@@ -15,31 +14,38 @@ pub async fn run(session: Option<String>) -> anyhow::Result<u8> {
             socket.display()
         )
     })?;
+    let id = resolve_session(&client, session).await?;
+    run_with(client, id).await
+}
 
-    let sessions = client
-        .call("session.list", json!({}))
+async fn resolve_session(client: &Client, session: Option<String>) -> anyhow::Result<String> {
+    if let Some(id) = session {
+        return Ok(id);
+    }
+    let cwd = std::env::current_dir().context("cannot read the current directory")?;
+    let list = client
+        .call("session.list", json!({"cwd": cwd}))
         .await
         .map_err(|error| anyhow::anyhow!(error.message))?;
-    let list = sessions.as_array().cloned().unwrap_or_default();
-    let id = match session {
-        Some(id) => id,
-        None => match list.last().and_then(|entry| entry["id"].as_str()) {
-            Some(id) => id.to_string(),
-            None => {
-                // No live session: create one for the current directory.
-                let cwd = std::env::current_dir().context("cannot read the current directory")?;
-                let created = client
-                    .call("session.create", json!({"cwd": cwd}))
-                    .await
-                    .map_err(|error| anyhow::anyhow!(error.message))?;
-                created["id"]
-                    .as_str()
-                    .context("the daemon did not return a session id")?
-                    .to_string()
-            }
-        },
-    };
+    if let Some(id) = list
+        .as_array()
+        .and_then(|list| list.last())
+        .and_then(|entry| entry["id"].as_str())
+    {
+        return Ok(id.to_string());
+    }
+    let created = client
+        .call("session.create", json!({"cwd": cwd}))
+        .await
+        .map_err(|error| anyhow::anyhow!(error.message))?;
+    Ok(created["id"]
+        .as_str()
+        .context("the daemon did not return a session id")?
+        .to_string())
+}
 
+/// Drive an already selected session: prompts, events, approvals.
+pub async fn run_with(client: Client, id: String) -> anyhow::Result<u8> {
     let attached = client
         .call("session.attach", json!({"id": id}))
         .await
@@ -95,15 +101,15 @@ pub async fn run(session: Option<String>) -> anyhow::Result<u8> {
                             eprint!("[y] oui · [n] non : ");
                             std::io::stderr().flush()?;
                             let answer = read_line().await.unwrap_or_default();
-                            let decision = if matches!(answer.trim(), "y" | "yes" | "o" | "oui" | "a") {
-                                "allow"
-                            } else {
-                                "deny"
-                            };
+                            let allowed = matches!(answer.trim(), "y" | "yes" | "o" | "oui" | "a");
                             client
                                 .call(
                                     "approval.respond",
-                                    json!({"id": id, "approval_id": approval_id, "decision": decision}),
+                                    json!({
+                                        "id": id,
+                                        "approval_id": approval_id,
+                                        "decision": if allowed { "allow" } else { "deny" },
+                                    }),
                                 )
                                 .await
                                 .map_err(|error| anyhow::anyhow!(error.message))?;
@@ -115,7 +121,10 @@ pub async fn run(session: Option<String>) -> anyhow::Result<u8> {
                             println!("\n[{} étapes · {} in / {} out]", steps, usage.input, usage.output);
                             break;
                         }
-                        Event::Error { message, .. } => eprintln!("\nerreur: {message}"),
+                        Event::Error { message, .. } => {
+                            eprintln!("\nerreur: {message}");
+                            break;
+                        }
                     }
                 }
                 _ = tokio::signal::ctrl_c() => {
@@ -124,7 +133,6 @@ pub async fn run(session: Option<String>) -> anyhow::Result<u8> {
             }
         }
     }
-    let _ = client;
     Ok(0)
 }
 
@@ -136,13 +144,4 @@ async fn read_line() -> Option<String> {
     .await
     .ok()
     .flatten()
-}
-
-#[allow(dead_code)]
-fn decision_of(answer: &str) -> Decision {
-    if matches!(answer.trim(), "y" | "yes" | "o" | "oui" | "a") {
-        Decision::Allow
-    } else {
-        Decision::Deny("refused".into())
-    }
 }

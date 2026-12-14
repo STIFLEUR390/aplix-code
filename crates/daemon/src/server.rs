@@ -2,19 +2,27 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
-use aplix_engine::{Decision, Engine, Event, Mode, Policy};
-use aplix_proto::{GenaiProvider, MockProvider, ModelRef, Protocol, SharedProvider};
+use aplix_engine::{CompactAt, Decision, Engine, Harness, Mode, Policy};
+use aplix_proto::{ModelRef, ProviderSettings, SharedProvider};
 use aplix_store::{SessionStore, StoreError};
 use aplix_tools::Registry;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
-use tokio::sync::{Mutex, broadcast, mpsc};
+use tokio::sync::{Mutex, mpsc};
 use tokio_util::sync::CancellationToken;
 
+use crate::rate::RateLimiter;
 use crate::rpc::{self, Error, Request};
 use crate::session::SessionHandle;
+
+const PROMPT_LIMIT: usize = 30;
+const CREATE_LIMIT: usize = 20;
+const WORKTREE_LIMIT: usize = 10;
+const RATE_WINDOW: Duration = Duration::from_secs(60);
 
 /// Everything the daemon needs to create sessions.
 #[derive(Clone)]
@@ -30,36 +38,96 @@ pub struct Config {
     pub token: String,
 }
 
+#[derive(Debug, Clone)]
+struct Settings {
+    provider: String,
+    model: String,
+    base_url: Option<String>,
+    mode: Mode,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Persisted {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    base_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mode: Option<String>,
+}
+
+fn persisted_path() -> PathBuf {
+    aplix_store::config_dir().join("config.json")
+}
+
+fn load_persisted() -> Persisted {
+    std::fs::read_to_string(persisted_path())
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+impl Settings {
+    fn persist(&self) -> std::io::Result<()> {
+        let persisted = Persisted {
+            provider: Some(self.provider.clone()),
+            model: Some(self.model.clone()),
+            base_url: self.base_url.clone(),
+            mode: Some(self.mode.as_str().to_string()),
+        };
+        let path = persisted_path();
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(path, serde_json::to_string_pretty(&persisted)?)
+    }
+}
+
 impl Config {
     pub fn from_env() -> Result<Self, std::io::Error> {
+        let persisted = load_persisted();
         let socket = aplix_store::data_dir().join("daemon.sock");
         let mock_script: Option<PathBuf> =
             std::env::var("APLIX_MOCK_SCRIPT").ok().map(PathBuf::from);
-        let provider = std::env::var("APLIX_PROVIDER").unwrap_or_else(|_| {
-            if mock_script.is_some() {
-                "mock"
-            } else {
-                "openai"
-            }
-            .to_string()
-        });
-        let default_model = std::env::var("APLIX_MODEL").unwrap_or_else(|_| {
-            if provider == "mock" {
-                "mock"
-            } else {
-                "gpt-4o-mini"
-            }
-            .to_string()
-        });
+        let provider = std::env::var("APLIX_PROVIDER")
+            .ok()
+            .or(persisted.provider)
+            .unwrap_or_else(|| {
+                if mock_script.is_some() {
+                    "mock"
+                } else {
+                    "openai"
+                }
+                .to_string()
+            });
+        let default_model = std::env::var("APLIX_MODEL")
+            .ok()
+            .or(persisted.model)
+            .unwrap_or_else(|| {
+                if provider == "mock" {
+                    "mock"
+                } else {
+                    "gpt-4o-mini"
+                }
+                .to_string()
+            });
+        let base_url = std::env::var("APLIX_BASE_URL").ok().or(persisted.base_url);
+        let default_mode = persisted
+            .mode
+            .as_deref()
+            .and_then(Mode::parse)
+            .unwrap_or(Mode::Ask);
         Ok(Self {
             socket,
             sessions_root: aplix_store::sessions_root(),
             worktrees_root: aplix_store::data_dir().join("worktrees"),
             provider,
             default_model,
-            base_url: std::env::var("APLIX_BASE_URL").ok(),
+            base_url,
             mock_script,
-            default_mode: Mode::Ask,
+            default_mode,
             token: new_token(),
         })
     }
@@ -75,10 +143,10 @@ pub fn new_token() -> String {
 
 struct State {
     config: Config,
+    settings: Mutex<Settings>,
     sessions: Mutex<HashMap<String, Arc<SessionHandle>>>,
+    limiter: RateLimiter,
     next_connection: AtomicU64,
-    mode: Mutex<Mode>,
-    model: Mutex<String>,
 }
 
 pub struct ServerHandle {
@@ -115,10 +183,16 @@ pub async fn serve(config: Config) -> Result<ServerHandle, std::io::Error> {
     std::fs::write(&token_file, &config.token)?;
     set_private(&token_file)?;
 
+    let settings = Settings {
+        provider: config.provider.clone(),
+        model: config.default_model.clone(),
+        base_url: config.base_url.clone(),
+        mode: config.default_mode,
+    };
     let state = Arc::new(State {
-        mode: Mutex::new(config.default_mode),
-        model: Mutex::new(config.default_model.clone()),
+        settings: Mutex::new(settings),
         sessions: Mutex::new(HashMap::new()),
+        limiter: RateLimiter::new(),
         next_connection: AtomicU64::new(1),
         config,
     });
@@ -212,6 +286,14 @@ async fn handle_connection(
     Ok(())
 }
 
+fn rate_limited(state: &State, key: String, max: usize) -> Result<(), Error> {
+    if state.limiter.check(&key, max, RATE_WINDOW) {
+        Ok(())
+    } else {
+        Err(Error::new(429, format!("rate limited: {key}")))
+    }
+}
+
 async fn dispatch(
     state: &Arc<State>,
     connection: u64,
@@ -233,16 +315,11 @@ async fn dispatch(
 
     match request.method.as_str() {
         "ping" => Ok(json!("pong")),
-        "session.create" => session_create(state, request.params).await,
-        "session.list" => {
-            let sessions = state.sessions.lock().await;
-            let mut list = sessions
-                .values()
-                .map(|session| session_json(session.as_ref()))
-                .collect::<Vec<_>>();
-            list.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
-            Ok(json!(list))
+        "session.create" => {
+            rate_limited(state, "session.create".into(), CREATE_LIMIT)?;
+            session_create(state, request.params).await
         }
+        "session.list" => session_list(state, &request.params).await,
         "session.get" => {
             let id = string_param(&request.params, "id")?;
             let sessions = state.sessions.lock().await;
@@ -277,6 +354,7 @@ async fn dispatch(
         "session.prompt" => {
             let id = string_param(&request.params, "id")?;
             let text = string_param(&request.params, "text")?;
+            rate_limited(state, format!("prompt:{id}"), PROMPT_LIMIT)?;
             let session = live_session(state, &id, connection).await?;
             session.prompt(text).await.map_err(Error::internal)?;
             Ok(json!({"accepted": true}))
@@ -292,30 +370,43 @@ async fn dispatch(
             let decision = request.params["decision"].as_str().unwrap_or("deny");
             let session = live_session(state, &id, connection).await?;
             let decision = match decision {
-                "allow" | "yes" | "y" => Decision::Allow,
-                "always" | "a" => Decision::Allow,
+                "allow" | "yes" | "y" | "always" | "a" => Decision::Allow,
                 _ => Decision::Deny("refused by client".into()),
             };
             session.decide(decision);
             Ok(json!({"ok": true}))
         }
-        "config.get" => Ok(json!({
-            "mode": state.mode.lock().await.as_str(),
-            "model": state.model.lock().await.clone(),
-            "provider": state.config.provider,
-        })),
+        "config.get" => {
+            let settings = state.settings.lock().await;
+            Ok(json!({
+                "provider": settings.provider,
+                "model": settings.model,
+                "base_url": settings.base_url,
+                "mode": settings.mode.as_str(),
+            }))
+        }
         "config.set" => {
+            let mut settings = state.settings.lock().await;
             if let Some(mode) = request.params["mode"].as_str() {
-                let parsed = Mode::parse(mode)
+                settings.mode = Mode::parse(mode)
                     .ok_or_else(|| Error::invalid_params(format!("unknown mode `{mode}`")))?;
-                *state.mode.lock().await = parsed;
             }
             if let Some(model) = request.params["model"].as_str() {
-                *state.model.lock().await = model.to_string();
+                settings.model = model.to_string();
             }
+            if let Some(provider) = request.params["provider"].as_str() {
+                settings.provider = provider.to_string();
+            }
+            if let Some(base_url) = request.params["base_url"].as_str() {
+                settings.base_url = Some(base_url.to_string());
+            }
+            settings
+                .persist()
+                .map_err(|error| Error::internal(error.to_string()))?;
             Ok(json!({"ok": true}))
         }
         "worktree.create" => {
+            rate_limited(state, "worktree.create".into(), WORKTREE_LIMIT)?;
             let cwd = string_param(&request.params, "cwd")?;
             let session_id = string_param(&request.params, "session_id")?;
             let root = state.config.worktrees_root.clone();
@@ -382,7 +473,64 @@ fn session_json(session: &SessionHandle) -> Value {
         "mode": info.as_ref().map(|info| info.mode.as_str()).unwrap_or("ask"),
         "model": info.as_ref().map(|info| info.model.clone()).unwrap_or_default(),
         "leased": session.lease_snapshot().is_some(),
+        "live": true,
     })
+}
+
+/// Live sessions, plus the project's on-disk sessions when `cwd` is given.
+async fn session_list(state: &Arc<State>, params: &Value) -> Result<Value, Error> {
+    let mut list = {
+        let sessions = state.sessions.lock().await;
+        sessions
+            .values()
+            .map(|session| session_json(session.as_ref()))
+            .collect::<Vec<_>>()
+    };
+    if let Some(cwd) = params["cwd"].as_str()
+        && let Ok(workspace) = PathBuf::from(cwd).canonicalize()
+    {
+        let live = list
+            .iter()
+            .filter_map(|entry| entry["id"].as_str().map(str::to_string))
+            .collect::<Vec<_>>();
+        let dir = state
+            .config
+            .sessions_root
+            .join(aplix_store::project_hash(&workspace));
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().is_none_or(|ext| ext != "jsonl") {
+                    continue;
+                }
+                let id = path
+                    .file_stem()
+                    .and_then(|stem| stem.to_str())
+                    .unwrap_or_default()
+                    .to_string();
+                if live.contains(&id) {
+                    continue;
+                }
+                let turns = SessionStore::open(&path)
+                    .ok()
+                    .and_then(|store| store.replay().ok())
+                    .map(|turns| turns.len())
+                    .unwrap_or(0);
+                list.push(json!({
+                    "id": id,
+                    "workspace": workspace,
+                    "turns": turns,
+                    "busy": false,
+                    "mode": null,
+                    "model": null,
+                    "leased": false,
+                    "live": false,
+                }));
+            }
+        }
+    }
+    list.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
+    Ok(json!(list))
 }
 
 fn string_param(params: &Value, key: &str) -> Result<String, Error> {
@@ -400,46 +548,93 @@ async fn session_create(state: &Arc<State>, params: Value) -> Result<Value, Erro
     if !workspace.is_dir() {
         return Err(Error::invalid_params(format!("`{cwd}` is not a directory")));
     }
+    let (settings_provider, settings_model, settings_base, settings_mode) = {
+        let settings = state.settings.lock().await;
+        (
+            settings.provider.clone(),
+            settings.model.clone(),
+            settings.base_url.clone(),
+            settings.mode,
+        )
+    };
     let mode = match params["mode"].as_str() {
         Some(mode) => Mode::parse(mode)
             .ok_or_else(|| Error::invalid_params(format!("unknown mode `{mode}`")))?,
-        None => *state.mode.lock().await,
+        None => settings_mode,
+    };
+    let harness = match params["harness"].as_str() {
+        Some(name) => Harness::from_name(name)
+            .ok_or_else(|| Error::invalid_params(format!("unknown harness `{name}`")))?,
+        None => Harness::native(),
+    };
+    let compact_at = match params["compact_at"].as_str() {
+        Some(value) => CompactAt::parse(value)
+            .ok_or_else(|| Error::invalid_params(format!("invalid compact_at `{value}`")))?,
+        None => CompactAt::default(),
     };
     let provider_name = params["provider"]
         .as_str()
         .map(str::to_string)
-        .unwrap_or_else(|| state.config.provider.clone());
-    let default_model = state.model.lock().await.clone();
+        .unwrap_or(settings_provider);
     let model = params["model"]
         .as_str()
         .map(str::to_string)
-        .unwrap_or(default_model);
+        .unwrap_or(settings_model);
+    let base_url = params["base_url"]
+        .as_str()
+        .map(str::to_string)
+        .or(settings_base);
 
-    let provider: SharedProvider = if provider_name == "mock" {
-        let script = state
-            .config
-            .mock_script
-            .as_ref()
-            .ok_or_else(|| Error::internal("mock provider without APLIX_MOCK_SCRIPT"))?;
-        let provider = MockProvider::from_file(script).map_err(Error::internal)?;
-        Arc::new(provider)
+    // Resume / fork / continue, or a fresh session.
+    let root = &state.config.sessions_root;
+    let (store, resumed) = if let Some(id) = params["resume"].as_str() {
+        (
+            SessionStore::open_in(root, &workspace, id.trim_end_matches(".jsonl"))
+                .map_err(store_error)?,
+            true,
+        )
+    } else if let Some(id) = params["fork"].as_str() {
+        let source = SessionStore::open_in(root, &workspace, id.trim_end_matches(".jsonl"))
+            .map_err(store_error)?;
+        (
+            SessionStore::fork_in(root, &source).map_err(store_error)?,
+            true,
+        )
+    } else if params["continue"].as_bool().unwrap_or(false) {
+        match SessionStore::last_in(root, &workspace).map_err(store_error)? {
+            Some(store) => (store, true),
+            None => (
+                SessionStore::create_in(root, &workspace).map_err(store_error)?,
+                false,
+            ),
+        }
     } else {
-        let protocol = Protocol::parse(&provider_name)
-            .ok_or_else(|| Error::invalid_params(format!("unknown provider `{provider_name}`")))?;
-        Arc::new(
-            GenaiProvider::from_env(protocol, model.clone(), state.config.base_url.clone())
-                .map_err(|error| Error::internal(error.to_string()))?,
+        (
+            SessionStore::create_in(root, &workspace).map_err(store_error)?,
+            false,
         )
     };
+    let id = store.id().to_string();
 
-    let session =
-        SessionStore::create_in(&state.config.sessions_root, &workspace).map_err(store_error)?;
-    let id = session.id().to_string();
+    // Two engines on one session file would interleave writes.
+    if state.sessions.lock().await.contains_key(&id) {
+        return Err(Error::invalid_params(format!(
+            "session `{id}` is already live; use session.attach"
+        )));
+    }
+
+    let mut provider_settings = ProviderSettings::from_env(&provider_name, &model, base_url);
+    if state.config.mock_script.is_some() {
+        provider_settings.mock_script = state.config.mock_script.clone();
+    }
+    let provider: SharedProvider =
+        aplix_proto::build_provider(&provider_settings).map_err(Error::internal)?;
+
     let engine = Engine::new(
         provider,
         Registry::new(),
         Policy::for_workspace(mode, &workspace),
-        session,
+        store,
         workspace.clone(),
         ModelRef {
             provider: provider_name,
@@ -448,16 +643,15 @@ async fn session_create(state: &Arc<State>, params: Value) -> Result<Value, Erro
     )
     .map_err(|error| Error::internal(error.to_string()))?;
 
+    let mut engine = engine;
+    engine.harness = harness;
+    engine.compact_at = compact_at;
+
     let handle = SessionHandle::spawn(id.clone(), workspace.clone(), engine, mode, model);
     state.sessions.lock().await.insert(id.clone(), handle);
-    Ok(json!({"id": id, "workspace": workspace}))
+    Ok(json!({"id": id, "workspace": workspace, "resumed": resumed}))
 }
 
 fn store_error(error: StoreError) -> Error {
     Error::internal(error.to_string())
-}
-
-/// Broadcasting helper used by tests: send an event to every subscriber.
-pub fn try_broadcast(sender: &broadcast::Sender<Event>, event: Event) {
-    let _ = sender.send(event);
 }

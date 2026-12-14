@@ -43,9 +43,10 @@ Après chaque tâche terminée :
 - Mesure des tokens : `scripts/measure_phase2.py` (déterministe) et `--live`.
   `APLIX_NO_REDUCE=1` / `APLIX_NO_CACHE=1` reproduisent la configuration de la phase 1.
 - Daemon : `aplix serve` (socket `$APLIX_DATA_DIR/daemon.sock`, token 0600), puis
-  `aplix attach [--session <id>]`. `aplix trust` approuve le dépôt courant ; `aplix verify
-  --all` contrôle les chaînes de hash. Le daemon lit `APLIX_PROVIDER`, `APLIX_MODEL`,
-  `APLIX_BASE_URL`, `APLIX_MOCK_SCRIPT`.
+  `aplix attach [--session <id>]`. `aplix` et `aplix -p` passent aussi par le daemon
+  (démarrage in-process si la socket n'existe pas) : le `-p` ne crée plus d'engine local.
+  `aplix trust` approuve le dépôt courant ; `aplix verify --all` contrôle les chaînes de
+  hash. Le daemon lit `APLIX_PROVIDER`, `APLIX_MODEL`, `APLIX_BASE_URL`, `APLIX_MOCK_SCRIPT`.
 - Tests isolés du vrai `$HOME` : `APLIX_DATA_DIR`, `APLIX_CACHE_DIR`, `APLIX_CONFIG_DIR`.
 
 Linux/Tauri : `webkit2gtk-4.1`, `libsoup-3.0`, `librsvg2`, `patchelf` sont requis ; un

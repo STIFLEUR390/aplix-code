@@ -42,8 +42,9 @@ store → proto
 proto → genai (pin 0.7)
 ```
 
-Le daemon est la voie multi-session : le CLI s'y attache (`attach`) ou appelle l'engine en
-cours de processus pour un run local (`-p`, TUI). Le desktop passera par le même daemon.
+Le daemon est la seule voie d'exécution : `aplix` / `aplix -p` se connectent à un daemon
+existant, ou en démarrent un dans leur propre processus (socket supprimée au prochain
+démarrage). Le CLI n'a donc pas de chemin privilégié ; le desktop utilisera le même RPC.
 
 Règles :
 

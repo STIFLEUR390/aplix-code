@@ -85,7 +85,8 @@ dossier devient exécuter du code.
 - Une méthode RPC vérifie que la session demandée appartient bien au même utilisateur et
   au même workspace.
 - `approval.respond` n'est accepté que depuis un client **attaché** à la session (lease).
-- Rate limit sur les méthodes coûteuses.
+- Rate limit par fenêtre glissante : 30 prompts/min par session, 20 créations/min,
+  10 worktrees/min ; au-delà, erreur JSON-RPC `429`.
 
 ## 7. Distribution
 

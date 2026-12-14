@@ -2,6 +2,7 @@
 //! vendor protocol.
 
 pub mod estimate;
+pub mod factory;
 pub mod fixture;
 pub mod genai;
 pub mod harness;
@@ -10,6 +11,7 @@ pub mod mock;
 pub mod provider;
 
 pub use estimate::EstimatingProvider;
+pub use factory::{ProviderSettings, build as build_provider};
 pub use fixture::{Fixture, FixtureProvider, RecordingProvider};
 pub use genai::{GenaiProvider, Protocol};
 pub use harness::{CallFormat, Harness};

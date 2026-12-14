@@ -53,14 +53,20 @@ tokens are reduced per tool (build, test, errors, grep, diff, tree) and the full
 readable through the `recall` tool. `APLIX_RECORD_FIXTURE=…` records a stream once;
 `APLIX_FIXTURE=…` replays it with no network.
 
-Daemon (multi-session, one lease per session):
+Everything runs through the daemon: `aplix` and `aplix -p` connect to a running one, or
+start an in-process daemon if the socket is absent. The daemon owns sessions, so a second
+client can attach while a run is live:
 
 ```sh
-aplix serve                 # socket Unix 0600 + token, premier plan
-aplix attach                # pilote une session (ou en crée une) ; les autres clients observent
-aplix trust                 # approuve le dépôt courant (règles projet, hooks) par empreinte
-aplix verify --all          # vérifie la chaîne de hash de toutes les sessions
+aplix serve                 # socket Unix 0600 + token, foreground
+aplix attach                # drives a session (creates one if none); other clients observe
+aplix trust                 # trusts the current repository (project rules, hooks) by fingerprint
+aplix verify --all          # checks the hash chain of every session
 ```
+
+`config.set` (RPC) persists provider, model, base URL and mode in
+`~/.config/aplix-code/config.json`; `session.list {cwd}` also lists on-disk sessions.
+Expensive methods are rate limited per minute.
 
 ## Documentation
 

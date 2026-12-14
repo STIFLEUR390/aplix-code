@@ -87,8 +87,11 @@ les 10 actions scriptées, **34,7 %** sur 10 tâches réelles.
 
 **État : implémenté.** `crates/daemon` (JSON-RPC sur socket Unix 0600, token, leases,
 sessions concurrentes, worktrees), `aplix serve` / `aplix attach`, trust par empreinte
-(`aplix trust`), hash chaîné et `aplix verify`. Test d'intégration : 3 clients, 2 sessions,
-1 worktree, sans corruption ; un client qui se déconnecte ne tue pas le tour.
+(`aplix trust`), hash chaîné et `aplix verify`. Le CLI passe par le daemon (démarrage
+in-process si aucune socket), `config.set` persiste les réglages, `session.list {cwd}`
+inclut l'historique disque, et les méthodes coûteuses sont limitées par fenêtre.
+Test d'intégration : 3 clients, 2 sessions, 1 worktree, sans corruption ; un client qui se
+déconnecte ne tue pas le tour.
 
 **Livrables**
 

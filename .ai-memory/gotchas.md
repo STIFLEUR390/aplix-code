@@ -72,3 +72,18 @@
   `$APLIX_DATA_DIR/worktrees/<session-id>`; l'id est validé (pas de `../`).
 - `aplix attach` sans `--session` reprend la dernière session, ou en crée une pour le
   dossier courant.
+
+## Phase 3 (suite) — CLI via daemon, config, limites
+
+- **Tout passe par le daemon** : `aplix` / `aplix -p` tentent la socket puis démarrent un
+  daemon in-process et s'y connectent. Une socket périmée est supprimée par `serve`.
+  Conséquence : `APLIX_MOCK_SCRIPT` doit être présent *au démarrage du daemon* (dans le
+  même processus pour `-p`, donc l'env du CLI suffit).
+- **Rate limit** : 30 `session.prompt`/min par session, 20 `session.create`/min,
+  10 `worktree.create`/min → erreur JSON-RPC `429`.
+- **Config persistée** : `config.set` écrit provider/model/base_url/mode dans
+  `config.json` ; une session dont les paramètres sont omis prend ces valeurs.
+- **`session.list {cwd}`** ajoute les sessions disque du projet (`live: false`) ; sans
+  `cwd`, seules les sessions vivantes sont listées.
+- `session.create` refuse de reprendre une session déjà vivante (deux writers = fichiers
+  corrompus) : utiliser `session.attach`.

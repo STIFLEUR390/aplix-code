@@ -353,3 +353,148 @@ async fn a_disconnected_client_does_not_kill_the_running_turn() {
     assert!(report.ok());
     server.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn history_lists_disk_sessions_and_continue_reuses_them() {
+    let temp = TempDir::new().expect("tempdir");
+    let repo = repo(temp.path());
+    let config = Config {
+        socket: temp.path().join("daemon.sock"),
+        sessions_root: temp.path().join("sessions"),
+        worktrees_root: temp.path().join("worktrees"),
+        provider: "mock".into(),
+        default_model: "mock".into(),
+        base_url: None,
+        mock_script: Some(script(temp.path())),
+        default_mode: Mode::Yolo,
+        token: "t".into(),
+    };
+
+    // First daemon: one prompt, then stop.
+    let server = aplix_daemon::serve(config.clone()).await.expect("serve");
+    let client = connect(&server).await;
+    let created = client
+        .call("session.create", json!({"cwd": repo}))
+        .await
+        .expect("create");
+    let id = created["id"].as_str().expect("id").to_string();
+    assert_eq!(created["resumed"], json!(false));
+    client
+        .call("session.attach", json!({"id": id}))
+        .await
+        .expect("attach");
+    let mut events = client.subscribe();
+    client
+        .call("session.prompt", json!({"id": id, "text": "premier"}))
+        .await
+        .expect("prompt");
+    drain_until_turn_end(&mut events).await;
+    server.shutdown().await;
+
+    // Second daemon: the disk session is listed, and `continue` reuses it.
+    let server = aplix_daemon::serve(config).await.expect("serve again");
+    let client = connect(&server).await;
+    let list = client
+        .call("session.list", json!({"cwd": repo}))
+        .await
+        .expect("list");
+    let entry = list
+        .as_array()
+        .expect("array")
+        .iter()
+        .find(|entry| entry["id"] == json!(id))
+        .expect("historical session listed");
+    assert_eq!(entry["live"], json!(false));
+
+    let resumed = client
+        .call("session.create", json!({"cwd": repo, "continue": true}))
+        .await
+        .expect("continue");
+    assert_eq!(resumed["id"], json!(id));
+    assert_eq!(resumed["resumed"], json!(true));
+
+    // Resuming the same session while it is live must be refused.
+    let duplicate = client
+        .call("session.create", json!({"cwd": repo, "continue": true}))
+        .await
+        .expect_err("second engine on one session");
+    assert!(duplicate.message.contains("already live"));
+
+    client
+        .call("session.attach", json!({"id": id}))
+        .await
+        .expect("attach");
+    let mut events = client.subscribe();
+    client
+        .call("session.prompt", json!({"id": id, "text": "deuxième"}))
+        .await
+        .expect("prompt");
+    drain_until_turn_end(&mut events).await;
+
+    let path = temp
+        .path()
+        .join("sessions")
+        .join(aplix_store::project_hash(&repo))
+        .join(format!("{id}.jsonl"));
+    let content = std::fs::read_to_string(&path).expect("read");
+    assert_eq!(content.matches("\"kind\":\"user\"").count(), 2);
+    assert!(aplix_store::session::verify(&path).expect("verify").ok());
+    server.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn config_set_persists_and_is_used_by_the_next_daemon() {
+    let temp = TempDir::new().expect("tempdir");
+    let repo = repo(temp.path());
+    // Isolated config dir: this is the only test in this binary that reads it.
+    unsafe {
+        std::env::set_var("APLIX_CONFIG_DIR", temp.path().join("config"));
+        std::env::set_var("APLIX_DATA_DIR", temp.path().join("data"));
+        std::env::set_var("APLIX_MOCK_SCRIPT", script(temp.path()));
+        std::env::remove_var("APLIX_MODEL");
+        std::env::remove_var("APLIX_PROVIDER");
+    }
+
+    let config = Config {
+        socket: temp.path().join("daemon.sock"),
+        sessions_root: temp.path().join("sessions"),
+        worktrees_root: temp.path().join("worktrees"),
+        provider: "mock".into(),
+        default_model: "mock".into(),
+        base_url: None,
+        mock_script: Some(script(temp.path())),
+        default_mode: Mode::Ask,
+        token: "t".into(),
+    };
+    let server = aplix_daemon::serve(config).await.expect("serve");
+    let client = connect(&server).await;
+    client
+        .call(
+            "config.set",
+            json!({"model": "modele-persiste", "mode": "yolo"}),
+        )
+        .await
+        .expect("set");
+    let got = client.call("config.get", json!({})).await.expect("get");
+    assert_eq!(got["model"], json!("modele-persiste"));
+    assert_eq!(got["mode"], json!("yolo"));
+    assert!(temp.path().join("config/config.json").is_file());
+
+    // A fresh daemon reads the persisted values.
+    let created = client
+        .call("session.create", json!({"cwd": repo}))
+        .await
+        .expect("create");
+    let id = created["id"].as_str().expect("id").to_string();
+    let live = client
+        .call("session.get", json!({"id": id}))
+        .await
+        .expect("get session");
+    assert_eq!(live["model"], json!("modele-persiste"));
+    assert_eq!(live["mode"], json!("yolo"));
+    server.shutdown().await;
+
+    let reloaded = Config::from_env().expect("reload");
+    assert_eq!(reloaded.default_model, "modele-persiste");
+    assert_eq!(reloaded.default_mode, Mode::Yolo);
+}
