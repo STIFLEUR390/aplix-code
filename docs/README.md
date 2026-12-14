@@ -14,6 +14,8 @@ ils se lisent dans cet ordre.
 | 07 | [UI/UX](07-ui-ux.md) | Écrans, panneaux, review de diff, approbations, raccourcis. |
 | 08 | [Sécurité](08-securite.md) | Modèle de confiance, jail de chemins, secrets, hooks. |
 | 09 | [Roadmap](09-roadmap.md) | Les quatre phases, chacune utilisable, avec critères d'acceptation. |
+| 10 | [Mesure des tokens](10-mesure-phase2.md) | Ce que les réducteurs économisent, mesuré hors réseau. |
+| 11 | [Desktop et bridge MCP](11-mcp-desktop.md) | Prérequis, boucle de feedback et limites des tests GUI. |
 
 ## Décisions déjà prises (ne pas les rouvrir sans raison)
 

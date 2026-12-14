@@ -17,9 +17,22 @@ MIT licensed, multi-provider, and built so the agent loop stays yours.
 
 ## Status
 
-Phase 1: the Rust engine, the tool set, permissions, JSONL sessions, an
-OpenAI-compatible provider, a headless `-p` mode and a linear TUI. The daemon and the
-desktop app land in phases 3 and 4 (see [`docs/09-roadmap.md`](docs/09-roadmap.md)).
+Phases 1–4 are delivered: the Rust engine and tools, multi-provider transport with four
+protocols plus Ollama, the daemon (leases, worktrees, trust, hash chain), the headless and
+TUI clients, and the Tauri desktop app with diff review and a shared PTY.
+
+- Engine loop with permissions, step cap and cancellation; sessions on JSONL with
+  `--continue` / `--resume` / `--fork`.
+- Six tool-output reducers plus `recall`, stable prompt prefix and provider caching;
+  measured at **66.2% fewer input tokens** on ten scripted actions
+  ([`docs/10-mesure-phase2.md`](docs/10-mesure-phase2.md)).
+- Daemon over a Unix socket: several live sessions, one writer per session, a second
+  client observes, a dropped client does not kill the turn.
+- Desktop: three panes, CodeMirror diff review with accept/reject per file, command
+  palette, dark and light themes, E2E under Xvfb.
+
+Known limits: no MCP, hooks or sub-agents yet, no real sandbox (the path jail is not one),
+and one agent per session (see [`docs/09-roadmap.md`](docs/09-roadmap.md)).
 
 ## Quick start
 
@@ -69,9 +82,12 @@ Providers: `openai` (Chat Completions, any OpenAI-compatible endpoint), `openai-
 `anthropic`, `gemini`, `ollama`, plus `mock` and `fixture` for offline runs. Harnesses:
 `--harness native|minimal|xml|fenced` (text-based tool calls for models without function
 calling). `--compact-at 85%|100k` controls history compaction. Tool outputs above 4 000
-tokens are reduced per tool (build, test, errors, grep, diff, tree) and the full text stays
-readable through the `recall` tool. `APLIX_RECORD_FIXTURE=…` records a stream once;
-`APLIX_FIXTURE=…` replays it with no network.
+tokens are reduced per tool (build, test, errors, grep, diff, tree); each kept line brings
+the three that follow it, so an error keeps its code frame and a failing test keeps its
+panic message and assertion values, and the full text stays readable through the `recall`
+tool. A command that explicitly asks for detail (`-v`, `--nocapture`) is never reduced.
+`APLIX_RECORD_FIXTURE=…` records a stream once; `APLIX_FIXTURE=…` replays it with no
+network.
 
 Everything runs through the daemon: `aplix` and `aplix -p` connect to a running one, or
 start an in-process daemon if the socket is absent. The daemon owns sessions, so a second
@@ -91,7 +107,9 @@ Expensive methods are rate limited per minute.
 ## Documentation
 
 Everything lives in [`docs/`](docs/README.md): cahier des charges, PRD, technical spec,
-architecture, dependencies and licences, rules, UI/UX, security, roadmap.
+architecture, dependencies and licences, rules, UI/UX, security, roadmap, the token
+measurement ([`docs/10-mesure-phase2.md`](docs/10-mesure-phase2.md)) and the desktop test
+loop ([`docs/11-mcp-desktop.md`](docs/11-mcp-desktop.md)).
 
 ## Licence
 
