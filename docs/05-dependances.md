@@ -16,7 +16,7 @@ listée ici. `cargo-deny` (à ajouter au scaffold CI) fait respecter la politiqu
 | `tokio` | `1` | MIT | runtime async | — |
 | `serde` / `serde_json` | `1` | MIT / Apache-2.0 | sérialisation, IR, fixtures | — |
 | `clap` | `4` | MIT / Apache-2.0 | CLI | — |
-| `ratatui` + `crossterm` | `0.29` / `0.29` | MIT | TUI | rendu terminal uniquement |
+| `ratatui` | `0.30` (feature `crossterm_0_29`) | MIT | TUI plein écran du CLI : transcript, approbations, barre de statut | crossterm vient par ré-export (`ratatui::crossterm`), pas de dépendance directe : une seule version dans le graphe |
 | `ignore` | `0.4` | Unlicense / MIT | respect du `.gitignore` pour la recherche | — |
 | `globset` | `0.4` | Unlicense / MIT | matching des règles de permission | jokers, voir §06 spec |
 | `similar` | `2` | Apache-2.0 | calcul de diff | — |

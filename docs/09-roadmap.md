@@ -153,6 +153,30 @@ Limite assumée : dmg/msi non produits sur Linux (config et checksums prêts).
 
 ---
 
+## Phase 5 — TUI plein écran (livrée)
+
+**État : implémenté.** `crates/cli/src/tui` remplace le REPL quand les deux extrémités
+sont un terminal (sinon le REPL reste, tel quel). C'est un client du même flux
+d'événements que l'app desktop : aucune logique métier, aucun changement du daemon.
+
+**Livrables**
+
+- Écran alterné ratatui : transcript défilant (texte, outils, erreurs), ligne de prompt,
+  barre de statut, modale de permission.
+- Édition de ligne (frappe, retour arrière, `Ctrl-U`), historique `↑` / `↓`, `PgUp` /
+  `PgDn` pour remonter, `Esc` annule le tour, `Ctrl-C` quitte (ou annule).
+- Approbations sans blocage : file d'attente, `y` / `a` / `n`, la modale passe à la
+  suivante dès la réponse.
+- `/exit` quitte proprement ; session en lecture seule : prompt grisé et statut explicite.
+- Tests : état pur (`state.rs`) et rendu sur `TestBackend` ; smoke test en pty hors CI.
+
+**Fini quand** : `aplix` ouvre la TUI, un tour s'affiche, une permission s'accorde au
+clavier, et `aplix -p` / `--json` / les pipes ne changent pas.
+
+**Non-goals** : markdown, coloration syntaxique, images, mode vim, souris, thèmes.
+
+---
+
 ## Après (v2, non planifié)
 
 - MCP (avec `rmcp` ≥ 3, pas avant), en read-only par défaut.

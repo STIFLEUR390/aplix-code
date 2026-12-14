@@ -75,3 +75,12 @@ Depuis que le CLI passe par le daemon, le registre d'outils est construit dans
 (0 % d'écart, sortie identique). Le registre lit de nouveau la variable
 (`Registry::without_reducers()`). Symptôme : la mesure déterministe rend exactement les
 mêmes 10 chiffres dans les deux colonnes.
+
+## Un `session.attach` sur la même connexion dupliquait le flux d'événements
+
+Le serveur abonnait un forwarder par appel `session.attach`, sans mémoire de la connexion :
+`aplix` attachait une fois dans `local.rs` puis une seconde dans `attach::run_with`, donc
+chaque événement arrivait deux fois. Symptôme visible : deux demandes de permission pour un
+seul appel d'outil, la seconde restant bloquée à l'écran et avalant toutes les touches.
+Correctif : un `HashSet` de sessions déjà abonnées par connexion dans `handle_connection`
+(test `attaching_twice_does_not_duplicate_the_event_stream`).

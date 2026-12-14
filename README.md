@@ -36,6 +36,8 @@ TUI clients, and the Tauri desktop app with diff review and a shared PTY.
   ([`docs/10-mesure-phase2.md`](docs/10-mesure-phase2.md)).
 - Daemon over a Unix socket: several live sessions, one writer per session, a second
   client observes, a dropped client does not kill the turn.
+- Two clients on that stream: a full-screen terminal UI (transcript, approvals, status
+  bar) and the Tauri desktop app with diff review, both with no agent logic in them.
 - Desktop: three panes, CodeMirror diff review with accept/reject per file, command
   palette, dark and light themes, E2E under Xvfb.
 
@@ -84,7 +86,9 @@ cargo run -p aplix-code-cli -- -p "corrige le test qui échoue" --mode auto-edit
 
 Modes: `ask` (default), `auto-edit`, `plan`, `yolo`. `--json` emits one JSON event per
 line; `--continue`, `--resume <id>` and `--fork <id>` manage sessions. With no prompt the
-linear TUI starts (`Esc` cancels a turn).
+terminal UI starts: transcript, prompt, status bar and permission prompts in a modal
+(`Enter` sends, `Esc` cancels the turn, `Ctrl-C` quits, `PgUp`/`PgDn` scroll, `↑`/`↓`
+recall a prompt). Piped, the CLI keeps a plain REPL, so `aplix < script` behaves.
 
 Providers: `openai` (Chat Completions, any OpenAI-compatible endpoint), `openai-resp`,
 `anthropic`, `gemini`, `ollama`, plus `mock` and `fixture` for offline runs. Harnesses:

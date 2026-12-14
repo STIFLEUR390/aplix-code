@@ -6,10 +6,11 @@ seulement les documents nécessaires à la tâche.
 ## Résumé
 
 Agent de code natif, MIT, multi-provider. Un moteur Rust, un daemon, deux clients
-(TUI + app Tauri/Vue). État actuel : **phases 1–3** — workspace
+(TUI + app Tauri/Vue). État actuel : **phases 1–5** — workspace
 `crates/{proto,store,tools,engine,daemon,cli}` : boucle agent, 6 outils + `recall`,
 permissions, sessions JSONL, multi-provider `genai`, daemon JSON-RPC (leases, worktrees,
-trust, hash chaîné), `-p`, TUI et `serve`/`attach`. `src-tauri/` reste le scaffold phase 4.
+trust, hash chaîné), `-p`, TUI plein écran (`crates/cli/src/tui`) et `serve`/`attach`,
+app Tauri (sidecar, revue de diff, PTY).
 
 ## Où est quoi
 

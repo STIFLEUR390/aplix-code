@@ -51,6 +51,10 @@ pub async fn run_with(client: Client, id: String) -> anyhow::Result<u8> {
         .await
         .map_err(|error| anyhow::anyhow!(error.message))?;
     let leased = attached["lease"].as_bool().unwrap_or(false);
+    // A real terminal gets the panes; pipes and CI keep the plain REPL.
+    if crate::tui::supported() {
+        return crate::tui::run(client, id, leased).await;
+    }
     if leased {
         eprintln!("[attaché à {id} · pilotage]");
     } else {

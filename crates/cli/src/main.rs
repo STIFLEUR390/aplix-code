@@ -5,6 +5,7 @@ mod local;
 mod serve;
 mod setup;
 mod trust;
+mod tui;
 mod verify;
 
 use std::process::ExitCode;
