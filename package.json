@@ -9,7 +9,10 @@
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "tauri:dev:mcp": "tauri dev --features dev-tools",
+    "e2e:desktop": "bash scripts/e2e-desktop.sh",
+    "ui:check": "bash scripts/ui-check.sh"
   },
   "dependencies": {
     "vue": "^3.5.13",
@@ -24,10 +27,12 @@
     "@xterm/addon-fit": "^0.10.0"
   },
   "devDependencies": {
+    "@hypothesi/tauri-mcp-cli": "^0.13.3",
+    "@hypothesi/tauri-mcp-server": "^0.13.3",
+    "@tauri-apps/cli": "^2",
     "@vitejs/plugin-vue": "^6.0.7",
     "typescript": "~6.0.3",
     "vite": "^8.0.16",
-    "vue-tsc": "^3.3.5",
-    "@tauri-apps/cli": "^2"
+    "vue-tsc": "^3.3.5"
   }
 }

@@ -48,6 +48,11 @@ Après chaque tâche terminée :
   `aplix trust` approuve le dépôt courant ; `aplix verify --all` contrôle les chaînes de
   hash. Le daemon lit `APLIX_PROVIDER`, `APLIX_MODEL`, `APLIX_BASE_URL`, `APLIX_MOCK_SCRIPT`.
 - Tests isolés du vrai `$HOME` : `APLIX_DATA_DIR`, `APLIX_CACHE_DIR`, `APLIX_CONFIG_DIR`.
+- Desktop E2E (dev only) : `cargo build --manifest-path src-tauri/Cargo.toml --features
+  dev-tools`, puis `scripts/e2e-desktop.sh` (Xvfb + WebKitWebDriver + tauri-driver).
+  `scripts/ui-check.sh` = screenshot + DOM + logs. Le bridge MCP est interdit en release
+  (`scripts/check-release-guards.sh`, CI) et `opencode.json` le déclare désactivé.
+- `docs/11-mcp-desktop.md` documente les prérequis, la boucle de feedback et les limites.
 
 Linux/Tauri : `webkit2gtk-4.1`, `libsoup-3.0`, `librsvg2`, `patchelf` sont requis ; un
 échec de build `tauri dev` vient d'abord de là.

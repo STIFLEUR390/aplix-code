@@ -121,8 +121,10 @@ déconnecte ne tue pas le tour.
 IPC (commandes + événements tagués par session), 3 panneaux + terminal PTY, CodeMirror 6,
 revue de diff `@codemirror/merge` avec accept/reject par fichier (les écritures de l'agent
 sont proposées, pas appliquées), palette ⌘K, raccourcis, thèmes sombre/clair, chat et
-listes limités (200 messages + rendu batché). Limites assumées : tests GUI pilotés par MCP
-non branchés (UI validée via le pont navigateur et Xvfb), dmg/msi non produits sur Linux.
+listes limités (200 messages + rendu batché). Tests GUI pilotés par MCP : bridge dev-only
+(`dev-tools`), scénario `scripts/e2e-desktop.sh` (prompt → approbation → diff → acceptation
+→ multi-fenêtres) exécuté deux fois sous Xvfb, plus un test négatif de sélecteur cassé.
+Limite assumée : dmg/msi non produits sur Linux (config et checksums prêts).
 
 **Livrables**
 

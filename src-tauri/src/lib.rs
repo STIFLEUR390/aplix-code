@@ -3,6 +3,10 @@
 //! The webview never talks to the engine: it invokes JSON-RPC methods through
 //! this bridge and listens to `aplix://event/<window>`.
 
+// The MCP bridge is an execution surface: refuse to compile it into a release.
+#[cfg(all(feature = "dev-tools", not(debug_assertions)))]
+compile_error!("feature `dev-tools` (MCP bridge) must never be enabled in a release build");
+
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -537,9 +541,20 @@ pub fn run() {
         terminals: Mutex::new(HashMap::new()),
     };
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .manage(state)
+        .manage(state);
+
+    #[cfg(all(feature = "dev-tools", debug_assertions))]
+    // Localhost only: the control WebSocket is unauthenticated.
+    let builder = builder.plugin(
+        tauri_plugin_mcp_bridge::Builder::new()
+            .bind_address("127.0.0.1")
+            .base_port(9223)
+            .build(),
+    );
+
+    builder
         .setup(|app| {
             let state = app.state::<AppState>();
             if let Err(error) = start_daemon(&state) {

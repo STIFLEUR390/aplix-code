@@ -71,9 +71,10 @@ besoin (les composables Vue suffisent), pas de `node_modules` de 400 Mo.
 | `clippy` / `rustfmt` | MIT / Apache-2.0 | lint et format |
 | `eslint` + `prettier` | MIT | frontend |
 | `gh` | MIT | repo, PR, releases |
-| `@hypothesi/tauri-mcp-server` | MIT | MCP qui pilote l'app Tauri : screenshots, DOM, clics, logs, IPC — **dev uniquement** |
-| `@hypothesi/tauri-mcp-cli` | MIT | même chose en ligne de commande (`tauri-mcp driver-session start`) |
-| `tauri-plugin-mcp-bridge` (crate) | MIT | pont dans l'app, **activé en dev seulement**, jamais dans un build de release |
+| `@hypothesi/tauri-mcp-server` | `0.13.3` (pin, devDependency) | MIT | MCP qui pilote l'app Tauri : screenshots, DOM, clics, logs, IPC — **dev uniquement** |
+| `@hypothesi/tauri-mcp-cli` | `0.13.3` (pin, devDependency) | MIT | même chose en ligne de commande (`tauri-mcp driver-session start`) |
+| `tauri-driver` | `2.2.0` (outil local/CI) | MIT / Apache-2.0 | pilote WebDriver des apps Tauri, scénario desktop |
+| `tauri-plugin-mcp-bridge` (crate) | `0.13` (pin) | MIT | pont MCP, feature `dev-tools` + `debug_assertions` uniquement, `127.0.0.1` | `compile_error!` en release ; voir docs/11 |
 | `tauri-driver` + `WebKitWebDriver` | MIT / Apache-2.0 | prérequis Linux du mode automation |
 
 Notes sur `mcp-server-tauri` (hypothesi, 343 ★, MIT) : 19 outils (UI automation, IPC,

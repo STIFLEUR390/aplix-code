@@ -37,6 +37,16 @@ bun run tauri dev              # or: bun run tauri build (deb/AppImage) + script
 The agent's writes are proposed, not applied: the right pane shows the diff and you accept
 or reject per file before anything touches the disk.
 
+Desktop E2E (dev only, real webview under Xvfb):
+
+```sh
+cargo build --manifest-path src-tauri/Cargo.toml --features dev-tools
+scripts/e2e-desktop.sh        # prompt → approval → diff → accept → multi-window
+scripts/ui-check.sh           # screenshot + DOM + console logs of a running app
+```
+
+See [`docs/11-mcp-desktop.md`](docs/11-mcp-desktop.md).
+
 ```sh
 cargo nextest run --workspace          # tests, sans réseau
 cargo run -p aplix-code-cli -- -p "ajoute un README" --mode ask

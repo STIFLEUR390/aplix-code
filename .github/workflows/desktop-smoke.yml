@@ -1,0 +1,30 @@
+name: Desktop smoke (local/self-hosted only)
+
+# The scenario needs a real webview, Xvfb, WebKitWebDriver and tauri-driver.
+# GitHub-hosted runners do not provide a reliable WebKitWebDriver session, so
+# this workflow is manual. Local run: `scripts/e2e-desktop.sh`.
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: [self-hosted, linux]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Prérequis
+        run: |
+          command -v Xvfb WebKitWebDriver tauri-driver
+      - name: Sidecar + app avec bridge (dev)
+        run: |
+          ./scripts/build-sidecar.sh
+          cargo build --manifest-path src-tauri/Cargo.toml --features dev-tools
+      - name: Scénario
+        run: ./scripts/e2e-desktop.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-smoke
+          path: artifacts/e2e/

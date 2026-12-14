@@ -106,3 +106,21 @@
 - **PTY** : shell `$SHELL -l` dans le workspace, sortie en `Uint8Array` vers xterm ;
   les commandes `bash` de l'agent sont miroirées en jaune dans le terminal, pas exécutées
   dedans.
+
+## Phase 4 (suite) — MCP desktop
+
+- **Bridge dev-only** : feature `dev-tools` + `cfg(debug_assertions)` ; un
+  `compile_error!` refuse la feature en release. Ne jamais la passer à `tauri build`.
+- **Capabilities** : `mcp-bridge:default` doit être dans `src-tauri/capabilities/default.json`
+  (`windows: ["main", "project-*"]`), sinon les scripts MCP injectés échouent en
+  « script_result not allowed » et les outils expirent à 2 s.
+- **Port** : `127.0.0.1:9223` uniquement (le défaut du plugin est `0.0.0.0`).
+- **Vite** : `server.host = "127.0.0.1"` (sinon Vite peut n'écouter que `::1` et la webview
+  reste blanche). `devUrl = http://127.0.0.1:1420`.
+- **Scénario** : en mode `ask`, il faut d'abord « Autoriser » l'outil, ensuite seulement le
+  diff apparaît et « Accepter » écrit le fichier. `wait_for` sur un texte répété peut
+  matcher la carte d'approbation : viser « 1 fichier » ou « Aucun changement en attente. ».
+- **`ipc_monitor`** exige `withGlobalTauri: true` ; non activé volontairement. Vérifier via
+  `read_logs`, le DOM et le JSONL de session.
+- Le bridge laisse un daemon `aplix serve` par run d'app : nettoyer avec `pkill -x aplix`
+  (pas `pkill -f`, qui tue le shell courant).

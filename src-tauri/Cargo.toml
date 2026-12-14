@@ -31,6 +31,13 @@ aplix-store = { path = "../crates/store" }
 aplix-tools = { path = "../crates/tools" }
 portable-pty = "0.9"
 
+# Dev-only bridge used by the Tauri MCP server (see docs/11-mcp-desktop.md).
+tauri-plugin-mcp-bridge = { version = "0.13", optional = true }
+
+[features]
+default = []
+dev-tools = ["dep:tauri-plugin-mcp-bridge"]
+
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
