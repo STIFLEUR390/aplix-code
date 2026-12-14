@@ -707,9 +707,17 @@ async fn session_create(state: &Arc<State>, params: Value) -> Result<Value, Erro
     let provider: SharedProvider =
         aplix_proto::build_provider(&provider_settings).map_err(Error::internal)?;
 
+    // `APLIX_NO_REDUCE` is the phase-1 baseline of `scripts/measure_phase2.py`:
+    // same tools, raw outputs.
+    let registry = if std::env::var_os("APLIX_NO_REDUCE").is_some() {
+        Registry::without_reducers()
+    } else {
+        Registry::new()
+    };
+
     let engine = Engine::new(
         provider,
-        Registry::new(),
+        registry,
         Policy::for_workspace(mode, &workspace),
         store,
         workspace.clone(),
