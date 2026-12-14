@@ -3,6 +3,9 @@
 A native AI coding agent: one Rust engine, a terminal client and a desktop app.
 MIT licensed, multi-provider, and built so the agent loop stays yours.
 
+[![CI](https://github.com/STIFLEUR390/aplix-code/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/STIFLEUR390/aplix-code/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+
 - **Native.** One Rust engine, a Tauri desktop app and a TUI on top of it. No Node
   runtime at execution time, no embedded browser for the agent.
 - **Multi-provider, native protocols.** OpenAI Chat Completions, OpenAI Responses,
@@ -14,6 +17,11 @@ MIT licensed, multi-provider, and built so the agent loop stays yours.
 - **You see what changed.** Diff review is the primary surface, not a chat bubble.
 - **Token-aware by design.** Stable prompt prefix and provider-side caching, compacted
   tool output with a path back to the full text, compaction at the tail only.
+
+![Aplix Code desktop app: sessions list, chat, and a proposed change under diff review](assets/screenshot-review.png)
+
+*The desktop app on a real repository: the agent's new test file is proposed, not written.
+Accept or reject per file — nothing touches the disk before you do.*
 
 ## Status
 
