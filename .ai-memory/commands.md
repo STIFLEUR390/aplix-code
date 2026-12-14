@@ -58,6 +58,18 @@ APLIX_RECORD_FIXTURE=/tmp/rec.json aplix -p "…" --provider openai   # enregist
 APLIX_FIXTURE=/tmp/rec.json aplix -p "…" --provider fixture         # rejoue
 ```
 
+## Phase 3 — daemon
+
+```sh
+aplix serve                        # socket $APLIX_DATA_DIR/daemon.sock + token 0600
+aplix attach [--session <id>]      # pilote la session (crée si aucune)
+aplix trust                        # approuve le dépôt courant par empreinte
+aplix verify --all                 # ok / cassé / sans chaîne
+cargo test -p aplix-daemon         # 3 clients, 2 sessions, 1 worktree
+```
+
+Le daemon reprend `APLIX_PROVIDER`, `APLIX_MODEL`, `APLIX_BASE_URL`, `APLIX_MOCK_SCRIPT`.
+
 Variables d'isolation (tests, CI) : `APLIX_DATA_DIR`, `APLIX_CACHE_DIR`,
 `APLIX_CONFIG_DIR`. Sessions : `$APLIX_DATA_DIR/sessions/<hash-projet>/<id>.jsonl`.
 

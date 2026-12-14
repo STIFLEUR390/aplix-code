@@ -1,9 +1,10 @@
 # AGENTS.md — Aplix Code
 
 Agent de code natif (MIT) : un moteur Rust, un daemon, deux clients (TUI + app Tauri/Vue).
-État : **phase 1 livrée** — workspace `crates/{proto,store,tools,engine,cli}`, boucle agent,
-outils, permissions, sessions JSONL, provider OpenAI-compatible, `-p` et TUI linéaire.
-Le daemon reste en phase 3 ; `src-tauri/` reste le scaffold desktop de la phase 0/4.
+État : **phases 1–3 livrées** — workspace `crates/{proto,store,tools,engine,daemon,cli}` :
+boucle agent, outils, permissions, sessions JSONL, multi-provider via `genai`, daemon
+JSON-RPC avec leases, trust par empreinte, hash chaîné. `src-tauri/` reste le scaffold
+desktop de la phase 4.
 
 Lire d'abord `.ai-memory/index.md` (règles + pièges vécus), puis `docs/06-regles.md`
 (ingénierie), `docs/03-spec.md` (comportement), `docs/09-roadmap.md` (phase courante).
@@ -41,6 +42,10 @@ Après chaque tâche terminée :
   Enregistrement d'une fixture : `APLIX_RECORD_FIXTURE=/chemin.json`.
 - Mesure des tokens : `scripts/measure_phase2.py` (déterministe) et `--live`.
   `APLIX_NO_REDUCE=1` / `APLIX_NO_CACHE=1` reproduisent la configuration de la phase 1.
+- Daemon : `aplix serve` (socket `$APLIX_DATA_DIR/daemon.sock`, token 0600), puis
+  `aplix attach [--session <id>]`. `aplix trust` approuve le dépôt courant ; `aplix verify
+  --all` contrôle les chaînes de hash. Le daemon lit `APLIX_PROVIDER`, `APLIX_MODEL`,
+  `APLIX_BASE_URL`, `APLIX_MOCK_SCRIPT`.
 - Tests isolés du vrai `$HOME` : `APLIX_DATA_DIR`, `APLIX_CACHE_DIR`, `APLIX_CONFIG_DIR`.
 
 Linux/Tauri : `webkit2gtk-4.1`, `libsoup-3.0`, `librsvg2`, `patchelf` sont requis ; un
@@ -55,7 +60,9 @@ Linux/Tauri : `webkit2gtk-4.1`, `libsoup-3.0`, `librsvg2`, `patchelf` sont requi
   - `crates/store` : sessions JSONL append-only + chemins XDG + rejeu de l'historique.
   - `crates/tools` : jail de chemins, 6 outils, troncature réversible des sorties.
   - `crates/engine` : boucle agent, permissions, plafond d'étapes, annulation.
-  - `crates/cli` : binaire `aplix` (`-p`, `--json`, `--continue/--resume/--fork`, TUI).
+  - `crates/daemon` : JSON-RPC sur socket Unix, sessions concurrentes, leases, worktrees.
+  - `crates/cli` : binaire `aplix` (`-p`, `--json`, sessions, TUI, `serve`, `attach`,
+    `trust`, `verify`).
 - `src-tauri/` : scaffold Tauri de la phase 0, hors workspace, non branché sur l'engine.
 - Frontend = coquille : aucune règle métier (outil, contexte, permission) ne va dans Vue.
 

@@ -47,3 +47,16 @@ passer une base terminée par `/` (voir `GenaiProvider::new`). Symptôme : `turn
 Avec `xml`/`fenced`, le modèle répond du texte ; le provider renvoie `end_turn`. Si on
 exécute les appels extraits sans forcer `StopReason::ToolUse`, la boucle s'arrête avant les
 outils. Corrigé dans `Engine::run_turn` (test `fenced_harness_…`).
+
+## Le daemon perd le dernier événement d'un tour
+
+Même course que dans `-p` : le `select!` de la tâche de session voit le futur du tour
+terminé avant de vider le canal des événements internes, donc `turn.end` n'est jamais
+diffusé et `attach` attend indéfiniment. Correctif : vider `event_rx.try_recv()` dans le
+broadcast après la boucle (voir `crates/daemon/src/session.rs`).
+
+## Le daemon démarre en `openai` alors que le mock est configuré
+
+`Config::from_env` prenait `provider = openai` par défaut même avec `APLIX_MOCK_SCRIPT` :
+le tour partait vers `genai` sans clé. Désormais le provider par défaut est `mock` dès
+qu'un script est présent (et le modèle `mock` par défaut).

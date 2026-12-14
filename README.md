@@ -53,6 +53,15 @@ tokens are reduced per tool (build, test, errors, grep, diff, tree) and the full
 readable through the `recall` tool. `APLIX_RECORD_FIXTURE=…` records a stream once;
 `APLIX_FIXTURE=…` replays it with no network.
 
+Daemon (multi-session, one lease per session):
+
+```sh
+aplix serve                 # socket Unix 0600 + token, premier plan
+aplix attach                # pilote une session (ou en crée une) ; les autres clients observent
+aplix trust                 # approuve le dépôt courant (règles projet, hooks) par empreinte
+aplix verify --all          # vérifie la chaîne de hash de toutes les sessions
+```
+
 ## Documentation
 
 Everything lives in [`docs/`](docs/README.md): cahier des charges, PRD, technical spec,

@@ -52,3 +52,23 @@
   stop reason (régression testée).
 - **Gemini** : le gateway local n'expose pas `/v1beta`, l'appel échoue proprement en 404.
   Le mapping Gemini reste couvert par la fixture synthétique.
+
+## Phase 3 — daemon, leases, trust
+
+- **Un seul pilote par session** : `session.attach` prend le lease ; les autres clients
+  reçoivent les événements mais toute écriture RPC (`prompt`, `cancel`,
+  `approval.respond`) répond `403`. `takeover: true` transfère le lease.
+- **Déconnexion** : libère le lease, ne coupe pas le tour en cours (il continue dans la
+  tâche de session). `session.cancel` est la seule annulation.
+- **Socket et token** en `0600` ; le client lit `<socket>.token` et envoie `auth` en
+  premier. Aucun TCP.
+- **Trust** : empreinte du contenu (`.aplix/permissions.json`, `.aplix/hooks|plugins`,
+  `.git/hooks` hors `.sample`). Modifier un de ces fichiers invalide le trust. Tant que le
+  dépôt n'est pas approuvé, ses règles sont ignorées (warning explicite).
+- **Hash chaîné** : chaque ligne porte `prev` + `hash` (`APLIX_NO_CHAIN=1` pour désactiver).
+  `aplix verify --all` distingue `ok`, `cassé` (précisément le seq) et `sans` (session
+  antérieure sans chaîne).
+- **Worktrees** : branche `aplix/<session-id>`, dossier
+  `$APLIX_DATA_DIR/worktrees/<session-id>`; l'id est validé (pas de `../`).
+- `aplix attach` sans `--session` reprend la dernière session, ou en crée une pour le
+  dossier courant.

@@ -6,9 +6,10 @@ seulement les documents nécessaires à la tâche.
 ## Résumé
 
 Agent de code natif, MIT, multi-provider. Un moteur Rust, un daemon, deux clients
-(TUI + app Tauri/Vue). État actuel : **phase 1** — workspace `crates/{proto,store,tools,engine,cli}`,
-boucle agent, 6 outils, permissions, sessions JSONL, provider OpenAI-compatible, `-p` et TUI
-linéaire. Pas encore de daemon (phase 3), `src-tauri/` non branché.
+(TUI + app Tauri/Vue). État actuel : **phases 1–3** — workspace
+`crates/{proto,store,tools,engine,daemon,cli}` : boucle agent, 6 outils + `recall`,
+permissions, sessions JSONL, multi-provider `genai`, daemon JSON-RPC (leases, worktrees,
+trust, hash chaîné), `-p`, TUI et `serve`/`attach`. `src-tauri/` reste le scaffold phase 4.
 
 ## Où est quoi
 
@@ -28,7 +29,8 @@ linéaire. Pas encore de daemon (phase 3), `src-tauri/` non branché.
 | `crates/store` | sessions JSONL, chemins XDG, rejeu |
 | `crates/tools` | jail de chemins, 6 outils, troncature |
 | `crates/engine` | boucle, permissions, plafond, annulation |
-| `crates/cli` | binaire `aplix` : `-p`, `--json`, sessions, TUI |
+| `crates/daemon` | JSON-RPC, sessions vivantes, leases, worktrees |
+| `crates/cli` | binaire `aplix` : `-p`, `--json`, TUI, `serve`/`attach`/`trust`/`verify` |
 | `.ai-memory/errors.md` | erreurs vécues et leur correctif |
 | `.ai-memory/gotchas.md` | limites assumées de la phase 1 |
 

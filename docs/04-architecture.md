@@ -36,14 +36,14 @@ aplix-code/
 Dépendances autorisées entre crates (sens unique, pas de cycle) :
 
 ```
-cli → engine → {tools, proto, store}
+cli → daemon → engine → {tools, proto, store}
 tools → proto
 store → proto
 proto → genai (pin 0.7)
 ```
 
-En phase 3, le `daemon` s'insère entre `cli` et `engine` (`cli → daemon → engine`) ; en
-phase 1 le CLI appelle l'engine en cours de processus.
+Le daemon est la voie multi-session : le CLI s'y attache (`attach`) ou appelle l'engine en
+cours de processus pour un run local (`-p`, TUI). Le desktop passera par le même daemon.
 
 Règles :
 
@@ -85,8 +85,8 @@ processus sans threads bloqués.
 - Le travail dans un worktree se termine par une branche nommée `aplix/<session-id>`,
   à merger ou jeter.
 
-Rien de tout cela n'est visible en phase 1 : le CLI crée la session et appelle directement
-l'engine (in-process), le daemon arrive en phase 3 avec la même structure de session.
+Une session vivante = un `Engine` possédé par une tâche du daemon, un broadcast
+d'événements et un lease. Le CLI local garde le même chemin in-process pour `-p` et la TUI.
 
 ## 5. Où vivent les fichiers
 
