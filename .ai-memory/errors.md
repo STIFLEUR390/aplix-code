@@ -66,3 +66,12 @@ qu'un script est présent (et le modèle `mock` par défaut).
 Tauri exige `src-tauri/binaries/aplix-<triple>` (triple via `rustc --print host-tuple`).
 Lancer `scripts/build-sidecar.sh` avant `bun run tauri build`. Le dossier `binaries/` est
 ignoré par git. En dev, `APLIX_BIN` court-circuite la recherche.
+
+## `APLIX_NO_REDUCE` ne faisait plus rien
+
+Depuis que le CLI passe par le daemon, le registre d'outils est construit dans
+`crates/daemon/src/server.rs` ; la variable n'y était plus lue, donc
+`scripts/measure_phase2.py` mesurait « avant » et « après » avec les réducteurs actifs
+(0 % d'écart, sortie identique). Le registre lit de nouveau la variable
+(`Registry::without_reducers()`). Symptôme : la mesure déterministe rend exactement les
+mêmes 10 chiffres dans les deux colonnes.

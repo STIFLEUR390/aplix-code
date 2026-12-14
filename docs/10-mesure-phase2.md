@@ -14,7 +14,7 @@ remplacé par la taille réelle de la requête. Seuls les réducteurs changent.
 |---|---|---:|---:|
 | 1 | lis le fichier src/big.rs | 22121 | 5262 |
 | 2 | affiche le contenu de src/big.rs | 22134 | 5268 |
-| 3 | lance `cargo test` | 7735 | 1362 |
+| 3 | lance `cargo test` | 7735 | 1428 |
 | 4 | lance `cargo build` | 1244 | 1244 |
 | 5 | cherche `fn test_` | 2788 | 2788 |
 | 6 | lance `git diff` | 7363 | 5258 |
@@ -23,7 +23,10 @@ remplacé par la taille réelle de la requête. Seuls les réducteurs changent.
 | 9 | lis README.md | 1228 | 1228 |
 | 10 | affiche le contenu de src/tests.rs | 22564 | 5269 |
 
-**Total** : 89754 → 30256 tokens d'entrée, soit **66.3 %** de baisse.
+**Total** : 89754 → 30322 tokens d'entrée, soit **66.2 %** de baisse.
+
+> La tâche 3 passe de 1362 à 1428 tokens : le réducteur `Test` garde désormais le message
+> de panique et les valeurs `left`/`right`, qui étaient masqués (voir `reduce.rs`).
 
 ## Mesure live (vrai provider)
 

@@ -20,6 +20,8 @@ pub enum Reducer {
     Diff,
     Tree,
     Generic,
+    /// The command asked for detail (`-v`, `--nocapture`): keep it all.
+    Raw,
 }
 
 impl Reducer {
@@ -32,6 +34,12 @@ impl Reducer {
             _ => return Self::Generic,
         }
         let command = command.unwrap_or_default();
+        if command
+            .split_whitespace()
+            .any(|word| matches!(word, "-v" | "-vv" | "--verbose" | "--nocapture"))
+        {
+            return Self::Raw;
+        }
         let mut words = command.split_whitespace();
         let program = words.next().unwrap_or_default();
         let sub = words.next().unwrap_or_default();
@@ -70,7 +78,7 @@ pub struct Reduced {
 }
 
 pub fn reduce(text: String, reducer: Reducer, out_dir: &Path) -> Reduced {
-    if text.len() <= LIMIT_CHARS {
+    if reducer == Reducer::Raw || text.len() <= LIMIT_CHARS {
         return Reduced {
             text,
             full: None,
@@ -117,12 +125,16 @@ pub fn reduce(text: String, reducer: Reducer, out_dir: &Path) -> Reduced {
 
 fn apply(text: &str, reducer: Reducer) -> String {
     match reducer {
-        Reducer::Build => keep_matching(text, &["error", "warning", "-->", "panicked", "= note"]),
+        Reducer::Build => keep_matching(
+            text,
+            &["error", "warning", "-->", "panicked", "= note", "help:"],
+        ),
         Reducer::Test => keep_matching(
             text,
             &[
                 "FAILED",
                 "failures:",
+                "----",
                 "panicked",
                 "assert",
                 "test result",
@@ -134,20 +146,38 @@ fn apply(text: &str, reducer: Reducer) -> String {
         Reducer::Diff => changed_lines(text),
         Reducer::Tree => head_lines(text, 200),
         Reducer::Generic => generic(text),
+        Reducer::Raw => text.to_string(),
     }
 }
 
+/// How many lines after a match are kept: enough for the code frame of a rustc
+/// error (2–3 lines) and the message under a `panicked at` line.
+const CONTEXT_LINES: usize = 3;
+
+/// Keep matching lines plus the following [`CONTEXT_LINES`] ones, so a reduced
+/// error keeps its code frame and its panic message instead of the header only.
 fn keep_matching(text: &str, needles: &[&str]) -> String {
-    let kept = text
-        .lines()
-        .filter(|line| {
-            let lower = line.to_lowercase();
-            needles
-                .iter()
-                .any(|needle| lower.contains(&needle.to_lowercase()))
-        })
+    let needles = needles
+        .iter()
+        .map(|needle| needle.to_lowercase())
         .collect::<Vec<_>>();
-    kept.join("\n")
+    let lines = text.lines().collect::<Vec<_>>();
+    let mut keep = vec![false; lines.len()];
+    for (index, line) in lines.iter().enumerate() {
+        let lower = line.to_lowercase();
+        if needles.iter().any(|needle| lower.contains(needle)) {
+            for flag in keep.iter_mut().skip(index).take(CONTEXT_LINES + 1) {
+                *flag = true;
+            }
+        }
+    }
+    lines
+        .iter()
+        .zip(&keep)
+        .filter(|(_, kept)| **kept)
+        .map(|(line, _)| *line)
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn changed_lines(text: &str) -> String {
@@ -254,7 +284,9 @@ mod tests {
     #[test]
     fn keeps_only_errors_and_warnings_for_a_build() {
         let temp = temp();
-        let text = big("error[E0308]: mismatched types\nwarning: unused variable\nCompiling foo");
+        let text = big(
+            "error[E0308]: mismatched types\nwarning: unused variable\n\n\n\n\n\nCompiling foo",
+        );
         let reduced = reduce(text, Reducer::Build, temp.path());
         assert!(reduced.truncated);
         assert!(reduced.text.contains("error[E0308]"));
@@ -262,6 +294,52 @@ mod tests {
         assert!(!reduced.text.contains("Compiling foo"));
         assert!(reduced.full.is_some());
         assert!(reduced.text.contains("[full output: "));
+    }
+
+    #[test]
+    fn keeps_the_code_frame_of_a_build_error() {
+        let temp = temp();
+        let text = big(
+            "error[E0308]: mismatched types\n  --> src/lib.rs:3:5\n   |\n 3 |     x\n   |     ^ expected",
+        );
+        let reduced = reduce(text, Reducer::Build, temp.path());
+        assert!(reduced.text.contains("3 |     x"));
+        assert!(reduced.text.contains("^ expected"));
+    }
+
+    #[test]
+    fn keeps_the_panic_message_and_the_assertion_values() {
+        let temp = temp();
+        let text = big("failures:\n\n---- t::test_race stdout ----\n\
+             thread 't::test_race' panicked at src/lib.rs:3:5:\n\
+             assertion `left == right` failed: la course est perdue\n  left: 1\n right: 2");
+        let reduced = reduce(text, Reducer::Test, temp.path());
+        assert!(reduced.text.contains("---- t::test_race stdout ----"));
+        assert!(reduced.text.contains("la course est perdue"));
+        assert!(reduced.text.contains("left: 1"));
+        assert!(reduced.text.contains("right: 2"));
+    }
+
+    #[test]
+    fn explicit_verbosity_keeps_the_raw_output() {
+        assert_eq!(
+            Reducer::select("bash", Some("cargo test -- --nocapture"), Some(1)),
+            Reducer::Raw
+        );
+        assert_eq!(
+            Reducer::select("bash", Some("cargo build -v"), Some(0)),
+            Reducer::Raw
+        );
+        assert_eq!(
+            Reducer::select("bash", Some("cargo build --version"), Some(0)),
+            Reducer::Build
+        );
+
+        let temp = temp();
+        let text = big("bruit");
+        let reduced = reduce(text, Reducer::Raw, temp.path());
+        assert!(!reduced.truncated);
+        assert!(reduced.full.is_none());
     }
 
     #[test]
