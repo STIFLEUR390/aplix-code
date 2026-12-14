@@ -29,6 +29,14 @@ impl Tool for WriteTool {
         let path = arg_str(&args, "path")?;
         let content = arg_str(&args, "content")?;
         let resolved = ctx.resolve_write(path)?;
+        if let Some(queue) = &ctx.review {
+            let before = std::fs::read_to_string(&resolved).ok();
+            let change = queue.propose(path, before, content.to_string())?;
+            return Ok(ToolOutput::text(format!(
+                "proposed change #{} for {path} (not written, waiting for review)",
+                change.id
+            )));
+        }
         if let Some(parent) = resolved.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -54,6 +62,7 @@ mod tests {
             root: root.to_path_buf(),
             out_dir: root.join("out"),
             cancel: CancellationToken::new(),
+            review: None,
         }
     }
 

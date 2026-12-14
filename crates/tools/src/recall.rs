@@ -76,6 +76,7 @@ mod tests {
             root: root.to_path_buf(),
             out_dir: out.to_path_buf(),
             cancel: CancellationToken::new(),
+            review: None,
         }
     }
 

@@ -7,7 +7,7 @@ pub mod server;
 pub mod session;
 pub mod worktree;
 
-pub use client::Client;
+pub use client::{Client, SessionEvent};
 pub use rate::RateLimiter;
 pub use rpc::Error as RpcError;
 pub use server::{Config, ServerHandle, serve};

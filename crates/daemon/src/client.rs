@@ -14,12 +14,18 @@ use crate::server::token_path;
 
 type Pending = std::sync::Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Value, Error>>>>>;
 
+#[derive(Debug, Clone)]
+pub struct SessionEvent {
+    pub session: String,
+    pub event: Event,
+}
+
 /// JSON-RPC client with background routing: responses resolve their call,
 /// notifications feed the event broadcast.
 pub struct Client {
     out: mpsc::Sender<String>,
     pending: Pending,
-    events: broadcast::Sender<Event>,
+    events: broadcast::Sender<SessionEvent>,
     next: AtomicU64,
 }
 
@@ -55,9 +61,14 @@ impl Client {
                 };
                 if let Some(method) = value["method"].as_str() {
                     if method == "event"
-                        && let Ok(event) = serde_json::from_value::<Event>(value["params"].clone())
+                        && let Some(session) = value["params"]["session"].as_str()
+                        && let Ok(event) =
+                            serde_json::from_value::<Event>(value["params"]["event"].clone())
                     {
-                        let _ = reader_events.send(event);
+                        let _ = reader_events.send(SessionEvent {
+                            session: session.to_string(),
+                            event,
+                        });
                     }
                     continue;
                 }
@@ -114,7 +125,7 @@ impl Client {
             .map_err(|_| Error::new(-32000, "daemon dropped the request"))?
     }
 
-    pub fn subscribe(&self) -> broadcast::Receiver<Event> {
+    pub fn subscribe(&self) -> broadcast::Receiver<SessionEvent> {
         self.events.subscribe()
     }
 

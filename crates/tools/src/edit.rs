@@ -52,6 +52,13 @@ impl Tool for EditTool {
         } else {
             text.replacen(old, new, 1)
         };
+        if let Some(queue) = &ctx.review {
+            let change = queue.propose(path, Some(text), updated)?;
+            return Ok(ToolOutput::text(format!(
+                "proposed change #{} for {path} (not written, waiting for review)",
+                change.id
+            )));
+        }
         std::fs::write(&resolved, &updated)?;
         ctx.jail()?.verify(&resolved.canonicalize()?, path)?;
         Ok(ToolOutput::text(format!(
@@ -71,6 +78,7 @@ mod tests {
             root: root.to_path_buf(),
             out_dir: root.join("out"),
             cancel: CancellationToken::new(),
+            review: None,
         }
     }
 

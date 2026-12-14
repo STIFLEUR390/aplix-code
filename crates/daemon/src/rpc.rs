@@ -92,11 +92,12 @@ pub fn response(id: Value, result: Result<Value, Error>) -> Response {
     }
 }
 
-pub fn notification(event: &aplix_engine::Event) -> String {
+/// Events are tagged with their session: one connection can observe several.
+pub fn notification(session: &str, event: &aplix_engine::Event) -> String {
     serde_json::json!({
         "jsonrpc": "2.0",
         "method": "event",
-        "params": event,
+        "params": {"session": session, "event": event},
     })
     .to_string()
 }

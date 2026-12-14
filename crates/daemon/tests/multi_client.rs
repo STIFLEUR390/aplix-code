@@ -45,13 +45,16 @@ async fn connect(handle: &ServerHandle) -> Client {
         .expect("connect")
 }
 
-async fn drain_until_turn_end(events: &mut tokio::sync::broadcast::Receiver<Event>) -> Vec<Event> {
+async fn drain_until_turn_end(
+    events: &mut tokio::sync::broadcast::Receiver<aplix_daemon::SessionEvent>,
+) -> Vec<Event> {
     let mut seen = Vec::new();
     loop {
         let event = tokio::time::timeout(Duration::from_secs(15), events.recv())
             .await
             .expect("turn timed out")
-            .expect("event");
+            .expect("event")
+            .event;
 
         let done = matches!(event, Event::TurnEnd { .. });
         seen.push(event);
@@ -497,4 +500,80 @@ async fn config_set_persists_and_is_used_by_the_next_daemon() {
     let reloaded = Config::from_env().expect("reload");
     assert_eq!(reloaded.default_model, "modele-persiste");
     assert_eq!(reloaded.default_mode, Mode::Yolo);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn review_mode_proposes_then_accepts_a_write() {
+    let temp = TempDir::new().expect("tempdir");
+    let repo = repo(temp.path());
+    std::fs::write(
+        temp.path().join("write.json"),
+        json!({"steps": [
+            {"text": "", "tool_calls": [{"name": "write", "args": {"path": "reviewed.txt", "content": "approuvé"}}]},
+            {"text": "fini"}
+        ]})
+        .to_string(),
+    )
+    .expect("script");
+    let config = Config {
+        socket: temp.path().join("daemon.sock"),
+        sessions_root: temp.path().join("sessions"),
+        worktrees_root: temp.path().join("worktrees"),
+        provider: "mock".into(),
+        default_model: "mock".into(),
+        base_url: None,
+        mock_script: Some(temp.path().join("write.json")),
+        default_mode: Mode::Yolo,
+        token: "t".into(),
+    };
+    let server = aplix_daemon::serve(config).await.expect("serve");
+    let client = connect(&server).await;
+    let id = client
+        .call("session.create", json!({"cwd": repo, "review": true}))
+        .await
+        .expect("create")["id"]
+        .as_str()
+        .expect("id")
+        .to_string();
+    client
+        .call("session.attach", json!({"id": id}))
+        .await
+        .expect("attach");
+    let mut events = client.subscribe();
+    client
+        .call(
+            "session.prompt",
+            json!({"id": id, "text": "écris reviewed.txt"}),
+        )
+        .await
+        .expect("prompt");
+    drain_until_turn_end(&mut events).await;
+
+    // Nothing was written; the change waits for review.
+    assert!(!repo.join("reviewed.txt").exists());
+    let changes = client
+        .call("review.list", json!({"id": id}))
+        .await
+        .expect("list");
+    let change = &changes.as_array().expect("array")[0];
+    assert_eq!(change["path"], json!("reviewed.txt"));
+    assert_eq!(change["after"], json!("approuvé"));
+
+    client
+        .call(
+            "review.accept",
+            json!({"id": id, "change_id": change["id"]}),
+        )
+        .await
+        .expect("accept");
+    assert_eq!(
+        std::fs::read_to_string(repo.join("reviewed.txt")).expect("read"),
+        "approuvé"
+    );
+    let changes = client
+        .call("review.list", json!({"id": id}))
+        .await
+        .expect("list");
+    assert!(changes.as_array().expect("array").is_empty());
+    server.shutdown().await;
 }

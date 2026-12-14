@@ -7,11 +7,13 @@ pub mod list;
 pub mod read;
 pub mod recall;
 pub mod reduce;
+pub mod review;
 pub mod search;
 pub mod write;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use aplix_proto::{Effect, ToolSpec};
 use async_trait::async_trait;
@@ -20,6 +22,7 @@ use tokio_util::sync::CancellationToken;
 
 pub use jail::{Jail, JailError};
 pub use reduce::Reduced;
+pub use review::{ProposedChange, ReviewQueue};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ToolError {
@@ -59,6 +62,8 @@ pub struct ToolContext {
     pub root: PathBuf,
     pub out_dir: PathBuf,
     pub cancel: CancellationToken,
+    /// When set, `write`/`edit` propose a change instead of writing it.
+    pub review: Option<Arc<ReviewQueue>>,
 }
 
 impl ToolContext {

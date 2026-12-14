@@ -83,8 +83,9 @@ pub async fn run_with(client: Client, id: String) -> anyhow::Result<u8> {
         loop {
             tokio::select! {
                 event = events.recv() => {
-                    let Ok(event) = event else { break };
-                    match event {
+                    let Ok(entry) = event else { break };
+                    if entry.session != id { continue; }
+                    match entry.event {
                         Event::Delta { text } => {
                             print!("{text}");
                             std::io::stdout().flush()?;

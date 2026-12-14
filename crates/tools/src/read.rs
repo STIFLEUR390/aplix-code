@@ -64,6 +64,7 @@ mod tests {
             root: root.to_path_buf(),
             out_dir: root.join("out"),
             cancel: CancellationToken::new(),
+            review: None,
         }
     }
 

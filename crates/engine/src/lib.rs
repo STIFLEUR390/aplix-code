@@ -12,7 +12,7 @@ use aplix_proto::{
     StopReason, Turn, Usage,
 };
 use aplix_store::{SessionStore, StoreError};
-use aplix_tools::{Registry, ToolContext, bash};
+use aplix_tools::{Registry, ReviewQueue, ToolContext, bash};
 use serde::Serialize;
 use tokio::sync::mpsc;
 use tokio::task::JoinSet;
@@ -147,6 +147,8 @@ pub struct Engine {
     pub harness: Harness,
     pub compact_at: CompactAt,
     pub context_window: u64,
+    /// When set, file writes are proposed instead of applied.
+    pub review: Option<Arc<ReviewQueue>>,
     turns: Vec<Turn>,
 }
 
@@ -172,6 +174,7 @@ impl Engine {
             harness: Harness::native(),
             compact_at: CompactAt::default(),
             context_window: DEFAULT_CONTEXT_WINDOW,
+            review: None,
             turns,
         })
     }
@@ -422,6 +425,7 @@ impl Engine {
                 root: self.workspace.clone(),
                 out_dir: self.out_dir.clone(),
                 cancel: cancel.child_token(),
+                review: self.review.clone(),
             };
             emit(
                 events,

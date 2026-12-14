@@ -7,7 +7,7 @@ use std::time::Duration;
 use aplix_engine::{CompactAt, Decision, Engine, Harness, Mode, Policy};
 use aplix_proto::{ModelRef, ProviderSettings, SharedProvider};
 use aplix_store::{SessionStore, StoreError};
-use aplix_tools::Registry;
+use aplix_tools::{Registry, ReviewQueue};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -175,6 +175,13 @@ pub fn token_path(socket: &Path) -> PathBuf {
 pub async fn serve(config: Config) -> Result<ServerHandle, std::io::Error> {
     if let Some(parent) = config.socket.parent() {
         std::fs::create_dir_all(parent)?;
+    }
+    // Never unlink a socket another daemon is listening on.
+    if UnixStream::connect(&config.socket).await.is_ok() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AddrInUse,
+            "a daemon is already listening on this socket",
+        ));
     }
     let _ = std::fs::remove_file(&config.socket);
     let listener = UnixListener::bind(&config.socket)?;
@@ -405,6 +412,67 @@ async fn dispatch(
                 .map_err(|error| Error::internal(error.to_string()))?;
             Ok(json!({"ok": true}))
         }
+        "review.list" => {
+            let id = string_param(&request.params, "id")?;
+            let session = any_session(state, &id).await?;
+            let changes = session
+                .review
+                .as_ref()
+                .map(|queue| queue.list())
+                .unwrap_or_default();
+            Ok(json!(changes))
+        }
+        "review.accept" => {
+            let id = string_param(&request.params, "id")?;
+            let change_id = request.params["change_id"]
+                .as_u64()
+                .ok_or_else(|| Error::invalid_params("missing change_id"))?;
+            let session = live_session(state, &id, connection).await?;
+            let queue = session
+                .review
+                .as_ref()
+                .ok_or_else(|| Error::invalid_params("session has no review queue"))?;
+            let change = queue
+                .accept(change_id)
+                .map_err(|error| Error::internal(error.to_string()))?;
+            Ok(json!(change))
+        }
+        "review.reject" => {
+            let id = string_param(&request.params, "id")?;
+            let change_id = request.params["change_id"]
+                .as_u64()
+                .ok_or_else(|| Error::invalid_params("missing change_id"))?;
+            let session = live_session(state, &id, connection).await?;
+            let queue = session
+                .review
+                .as_ref()
+                .ok_or_else(|| Error::invalid_params("session has no review queue"))?;
+            queue
+                .reject(change_id)
+                .map_err(|error| Error::internal(error.to_string()))?;
+            Ok(json!({"rejected": change_id}))
+        }
+        "review.accept_all" => {
+            let id = string_param(&request.params, "id")?;
+            let session = live_session(state, &id, connection).await?;
+            let queue = session
+                .review
+                .as_ref()
+                .ok_or_else(|| Error::invalid_params("session has no review queue"))?;
+            let count = queue
+                .accept_all()
+                .map_err(|error| Error::internal(error.to_string()))?;
+            Ok(json!({"accepted": count}))
+        }
+        "review.reject_all" => {
+            let id = string_param(&request.params, "id")?;
+            let session = live_session(state, &id, connection).await?;
+            let queue = session
+                .review
+                .as_ref()
+                .ok_or_else(|| Error::invalid_params("session has no review queue"))?;
+            Ok(json!({"rejected": queue.reject_all()}))
+        }
         "worktree.create" => {
             rate_limited(state, "worktree.create".into(), WORKTREE_LIMIT)?;
             let cwd = string_param(&request.params, "cwd")?;
@@ -438,13 +506,22 @@ async fn dispatch(
 
 fn subscribe(session: &Arc<SessionHandle>, out: mpsc::Sender<String>) {
     let mut events = session.events.subscribe();
+    let id = session.id.clone();
     tokio::spawn(async move {
         while let Ok(event) = events.recv().await {
-            if out.send(rpc::notification(&event)).await.is_err() {
+            if out.send(rpc::notification(&id, &event)).await.is_err() {
                 break;
             }
         }
     });
+}
+
+async fn any_session(state: &Arc<State>, id: &str) -> Result<Arc<SessionHandle>, Error> {
+    let sessions = state.sessions.lock().await;
+    sessions
+        .get(id)
+        .cloned()
+        .ok_or_else(|| Error::invalid_params(format!("unknown session `{id}`")))
 }
 
 async fn live_session(
@@ -646,8 +723,13 @@ async fn session_create(state: &Arc<State>, params: Value) -> Result<Value, Erro
     let mut engine = engine;
     engine.harness = harness;
     engine.compact_at = compact_at;
+    let review = params["review"].as_bool().unwrap_or(false).then(|| {
+        let queue = Arc::new(ReviewQueue::new(workspace.clone()));
+        engine.review = Some(queue.clone());
+        queue
+    });
 
-    let handle = SessionHandle::spawn(id.clone(), workspace.clone(), engine, mode, model);
+    let handle = SessionHandle::spawn(id.clone(), workspace.clone(), engine, mode, model, review);
     state.sessions.lock().await.insert(id.clone(), handle);
     Ok(json!({"id": id, "workspace": workspace, "resumed": resumed}))
 }

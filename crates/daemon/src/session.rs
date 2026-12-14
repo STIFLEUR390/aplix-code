@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use aplix_engine::{Decision, Engine, Event};
+use aplix_tools::ReviewQueue;
 use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
@@ -29,6 +30,7 @@ pub struct SessionHandle {
     pub events: broadcast::Sender<Event>,
     pub lease: Mutex<Option<u64>>,
     pub info: Arc<Mutex<SessionInfo>>,
+    pub review: Option<Arc<ReviewQueue>>,
     command: mpsc::Sender<Command>,
 }
 
@@ -39,6 +41,7 @@ impl SessionHandle {
         engine: Engine,
         mode: aplix_engine::Mode,
         model: String,
+        review: Option<Arc<ReviewQueue>>,
     ) -> Arc<Self> {
         let (events, _) = broadcast::channel(256);
         let (command, commands) = mpsc::channel(16);
@@ -54,6 +57,7 @@ impl SessionHandle {
             events: events.clone(),
             lease: Mutex::new(None),
             info: info.clone(),
+            review,
             command,
         });
         tokio::spawn(run(engine, events, info, commands));

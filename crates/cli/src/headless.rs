@@ -25,7 +25,8 @@ pub async fn run(client: &Client, json: bool, session: &str, prompt: &str) -> an
                 continue;
             }
             event = events.recv() => match event {
-                Ok(event) => event,
+                Ok(entry) if entry.session == session => entry.event,
+                Ok(_) => continue,
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
                 Err(_) => return Ok(1),
             },
