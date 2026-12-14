@@ -1,10 +1,10 @@
 # AGENTS.md — Aplix Code
 
 Agent de code natif (MIT) : un moteur Rust, un daemon, deux clients (TUI + app Tauri/Vue).
-État : **phases 1–3 livrées** — workspace `crates/{proto,store,tools,engine,daemon,cli}` :
+État : **phases 1–4 livrées** — workspace `crates/{proto,store,tools,engine,daemon,cli}` :
 boucle agent, outils, permissions, sessions JSONL, multi-provider via `genai`, daemon
-JSON-RPC avec leases, trust par empreinte, hash chaîné. `src-tauri/` reste le scaffold
-desktop de la phase 4.
+JSON-RPC avec leases, trust par empreinte, hash chaîné, et application desktop Tauri
+(sidecar, revue de diff, terminal).
 
 Lire d'abord `.ai-memory/index.md` (règles + pièges vécus), puis `docs/06-regles.md`
 (ingénierie), `docs/03-spec.md` (comportement), `docs/09-roadmap.md` (phase courante).
@@ -64,8 +64,13 @@ Linux/Tauri : `webkit2gtk-4.1`, `libsoup-3.0`, `librsvg2`, `patchelf` sont requi
   - `crates/daemon` : JSON-RPC sur socket Unix, sessions concurrentes, leases, worktrees.
   - `crates/cli` : binaire `aplix` (`-p`, `--json`, sessions, TUI, `serve`, `attach`,
     `trust`, `verify`).
-- `src-tauri/` : scaffold Tauri de la phase 0, hors workspace, non branché sur l'engine.
-- Frontend = coquille : aucune règle métier (outil, contexte, permission) ne va dans Vue.
+- `src-tauri/` : backend desktop (hors workspace), lance le sidecar `aplix serve`, expose
+  les commandes IPC, les événements tagués par session et le PTY.
+- Frontend (`src/`) : coquille Vue (`App.vue` + composants), aucune règle métier — tout
+  passe par les commandes Tauri. Un pont factice (`src/lib/mock.ts`) permet de lancer l'UI
+  dans un navigateur (`bun run dev`) pour les tests visuels.
+- `scripts/build-sidecar.sh` produit `src-tauri/binaries/aplix-<triple>` (ignoré par git)
+  sans lequel `tauri build` échoue (`externalBin`).
 
 ## Règles non négociables (docs/05, 06, 08)
 

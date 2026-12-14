@@ -27,6 +27,16 @@ Requirements: Rust 1.89+, Bun 1.2+, ripgrep (`rg`), and the Tauri 2 Linux depend
 (`webkit2gtk-4.1`, `libsoup-3.0`, `librsvg2`, `patchelf` on Fedora/Arch/Debian) for the
 desktop app only.
 
+Desktop (three panes, diff review, PTY terminal):
+
+```sh
+./scripts/build-sidecar.sh     # bundles the CLI where Tauri expects it
+bun run tauri dev              # or: bun run tauri build (deb/AppImage) + scripts/checksums.sh
+```
+
+The agent's writes are proposed, not applied: the right pane shows the diff and you accept
+or reject per file before anything touches the disk.
+
 ```sh
 cargo nextest run --workspace          # tests, sans réseau
 cargo run -p aplix-code-cli -- -p "ajoute un README" --mode ask

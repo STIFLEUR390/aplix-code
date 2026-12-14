@@ -43,8 +43,9 @@ proto → genai (pin 0.7)
 ```
 
 Le daemon est la seule voie d'exécution : `aplix` / `aplix -p` se connectent à un daemon
-existant, ou en démarrent un dans leur propre processus (socket supprimée au prochain
-démarrage). Le CLI n'a donc pas de chemin privilégié ; le desktop utilisera le même RPC.
+existant, ou en démarrent un dans leur propre processus. Le desktop lance le binaire
+`aplix` en sidecar (`serve`) et lui parle en JSON-RPC ; le webview ne connaît que les
+commandes Tauri, jamais le protocole.
 
 Règles :
 

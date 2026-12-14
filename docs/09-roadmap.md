@@ -117,6 +117,13 @@ déconnecte ne tue pas le tour.
 
 ## Phase 4 — Application desktop (3–4 semaines)
 
+**État : implémenté.** Sidecar `aplix` lancé par Tauri (ou binaire dev via `APLIX_BIN`), pont
+IPC (commandes + événements tagués par session), 3 panneaux + terminal PTY, CodeMirror 6,
+revue de diff `@codemirror/merge` avec accept/reject par fichier (les écritures de l'agent
+sont proposées, pas appliquées), palette ⌘K, raccourcis, thèmes sombre/clair, chat et
+listes limités (200 messages + rendu batché). Limites assumées : tests GUI pilotés par MCP
+non branchés (UI validée via le pont navigateur et Xvfb), dmg/msi non produits sur Linux.
+
 **Livrables**
 
 - Tauri 2, binaire `aplix` embarqué en sidecar.

@@ -70,6 +70,18 @@ cargo test -p aplix-daemon         # 3 clients, 2 sessions, 1 worktree
 
 Le daemon reprend `APLIX_PROVIDER`, `APLIX_MODEL`, `APLIX_BASE_URL`, `APLIX_MOCK_SCRIPT`.
 
+## Phase 4 — desktop
+
+```sh
+./scripts/build-sidecar.sh          # src-tauri/binaries/aplix-<triple>
+bun run tauri dev                   # app + daemon sidecar
+bun run tauri build                 # deb / AppImage
+scripts/checksums.sh                # SHA-256 des installeurs
+bun run dev                         # UI seule avec le pont factice (navigateur)
+```
+
+`APLIX_BIN=/chemin/aplix` force le binaire utilisé par le backend desktop.
+
 Variables d'isolation (tests, CI) : `APLIX_DATA_DIR`, `APLIX_CACHE_DIR`,
 `APLIX_CONFIG_DIR`. Sessions : `$APLIX_DATA_DIR/sessions/<hash-projet>/<id>.jsonl`.
 

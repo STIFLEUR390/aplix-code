@@ -21,7 +21,7 @@ listée ici. `cargo-deny` (à ajouter au scaffold CI) fait respecter la politiqu
 | `globset` | `0.4` | Unlicense / MIT | matching des règles de permission | jokers, voir §06 spec |
 | `similar` | `2` | Apache-2.0 | calcul de diff | — |
 | `tree-sitter` + grammaires | `0.25` | MIT | découpe de code pour le contexte | une grammaire = un crate, à n'ajouter qu'en phase 3 |
-| `portable-pty` | `0.9` | MIT | terminal de l'app desktop côté Rust (si xterm.js seul ne suffit pas) | optionnel |
+| `portable-pty` | `0.9` | MIT | PTY du terminal desktop (spawn du shell, lecture/écriture, resize) | côté Rust uniquement, jamais exposé au webview |
 | `sha2` | `0.10` | MIT / Apache-2.0 | hash des sorties réduites, hash chaîné | — |
 | `dirs` | `6` | MIT / Apache-2.0 | chemins de config/cache par OS | — |
 | `thiserror` | `2` | MIT / Apache-2.0 | erreurs typées aux frontières | — |
@@ -53,8 +53,8 @@ Interdits explicites, et pourquoi :
 | `vue-tsc` | `3` | MIT | type-check du build |
 | `@tauri-apps/api` | `2` | MIT / Apache-2.0 | IPC et événements |
 | `@tauri-apps/plugin-opener` | `2` | MIT / Apache-2.0 | ouvrir un lien externe |
-| `codemirror` (`@codemirror/*`) | `6` | MIT | éditeur de code |
-| `@codemirror/merge` | `6` | MIT | vue diff côte à côte |
+| `codemirror` + `@codemirror/state` + `@codemirror/view` + `@codemirror/lang-javascript` | `6` | MIT | éditeur de code et lots de base |
+| `@codemirror/merge` | `6` | MIT | vue diff côte à côte (revue) |
 | `@xterm/xterm` + `@xterm/addon-fit` | `5` | MIT | terminal |
 | `markdown-it` (ou `marked`) | — | MIT | rendu du chat, à ajouter en phase 4 |
 | `shiki` (optionnel) | — | MIT | coloration hors éditeur, si CodeMirror ne suffit pas |

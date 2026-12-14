@@ -60,3 +60,9 @@ broadcast après la boucle (voir `crates/daemon/src/session.rs`).
 `Config::from_env` prenait `provider = openai` par défaut même avec `APLIX_MOCK_SCRIPT` :
 le tour partait vers `genai` sans clé. Désormais le provider par défaut est `mock` dès
 qu'un script est présent (et le modèle `mock` par défaut).
+
+## `tauri build` échoue sur `externalBin`
+
+Tauri exige `src-tauri/binaries/aplix-<triple>` (triple via `rustc --print host-tuple`).
+Lancer `scripts/build-sidecar.sh` avant `bun run tauri build`. Le dossier `binaries/` est
+ignoré par git. En dev, `APLIX_BIN` court-circuite la recherche.

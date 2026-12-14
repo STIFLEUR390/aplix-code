@@ -87,3 +87,22 @@
   `cwd`, seules les sessions vivantes sont listées.
 - `session.create` refuse de reprendre une session déjà vivante (deux writers = fichiers
   corrompus) : utiliser `session.attach`.
+
+## Phase 4 — desktop, review, sidecar
+
+- **Review mode** : `session.create {review: true}` (défaut de l'app). `write`/`edit`
+  poussent un `ProposedChange` au lieu d'écrire ; `review.accept` applique (jail revérifié),
+  `review.reject` jette. Accepter un fichier n'écrit que lui.
+- **Événements tagués** : une connexion peut observer plusieurs sessions ; chaque
+  notification porte `{session, event}`. Toujours filtrer côté client, sinon les tours de
+  deux sessions se mélangent.
+- **Sidecar** : `tauri build` exige `src-tauri/binaries/aplix-<target-triple>` (script
+  `scripts/build-sidecar.sh`). En dev, le backend cherche `APLIX_BIN`, puis
+  `target/debug/aplix` / `target/release/aplix`, puis à côté de l'exécutable.
+- **Deux daemons** : `serve` refuse une socket déjà écoutée (`AddrInUse`) au lieu de la
+  supprimer ; une socket périmée est nettoyée au démarrage suivant.
+- **UI navigateur** : `src/lib/api.ts` bascule sur `mock.ts` si `__TAURI_INTERNALS__` est
+  absent ; c'est ce mode qui sert aux vérifications visuelles (screenshots) sans webview.
+- **PTY** : shell `$SHELL -l` dans le workspace, sortie en `Uint8Array` vers xterm ;
+  les commandes `bash` de l'agent sont miroirées en jaune dans le terminal, pas exécutées
+  dedans.
